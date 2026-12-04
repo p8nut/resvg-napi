@@ -55,7 +55,7 @@
   "devDependencies": {
     "@napi-rs/cli": "^3.11.1",
     "@types/node": "^26.6.11",
-    "emnapi": "2.0.0-beta.3",
+    "emnapi": "2.0.0-beta.5",
     "esbuild": "^0.28.2",
     "liquidjs": "^10.31.0",
     "playwright": "^1.65.1",
@@ -130,8 +130,8 @@
     "resvg-napi-win32-x64-msvc": "0.0.0"
   },
   "dependencies": {
-    "@emnapi/core": "2.0.0-beta.3",
-    "@emnapi/runtime": "2.0.0-beta.3",
+    "@emnapi/core": "2.0.0-beta.5",
+    "@emnapi/runtime": "2.0.0-beta.5",
     "@napi-rs/wasm-runtime": "1.2.7"
   },
   "browser": "browser.js",

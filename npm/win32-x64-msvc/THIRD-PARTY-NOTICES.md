@@ -20,7 +20,7 @@ reproduced in full at the end.
 Offered as `0BSD OR MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (C) Jonas Schievink <jonasschievink@gmail.com>
 
-### arrayvec 0.7.8
+### arrayvec 0.7.9
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
 
@@ -123,7 +123,7 @@ Copyright (c) 2017 The Tokio Authors
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) 2015 nwin
 
-### image-webp 0.2.4
+### image-webp 0.2.5
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
@@ -169,7 +169,7 @@ Copyright (c) 2014 The Rust Project Developers
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
-### pin-project-lite 0.2.18
+### pin-project-lite 0.2.19
 Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
@@ -287,7 +287,7 @@ Copyright (c) HeroicKatora 2020
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) Microsoft Corporation
 
-### zune-core 0.5.3
+### zune-core 0.5.4
 Offered as `MIT OR Apache-2.0 OR Zlib`; listed here under Apache-2.0.
 Copyright (c) zune-image developers
 

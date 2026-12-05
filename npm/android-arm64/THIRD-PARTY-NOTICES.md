@@ -203,15 +203,11 @@ Copyright (c) 2019 Fontations Developers
 Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
 Copyright 2017 the Resvg Authors
 
-### roxmltree 0.20.0
-Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
-Copyright (c) 2018 Yevhenii Reizner
-
 ### roxmltree 0.21.2
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) 2018 Yevhenii Reizner
 
-### rustc-hash 2.1.3
+### rustc-hash 2.1.4
 Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
@@ -330,7 +326,7 @@ Copyright (c) 2025 rutrum
 ### float-cmp 0.9.0
 Copyright (c) 2014-2020 Optimal Computing (NZ) Ltd
 
-### fontconfig-parser 0.5.8
+### fontconfig-parser 0.5.9
 Copyright (c) 2021 Riey
 
 ### fontdb 0.24.0

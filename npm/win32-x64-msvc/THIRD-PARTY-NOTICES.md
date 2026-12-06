@@ -339,7 +339,7 @@ Copyright (c) 2020 Yevhenii Reizner
 ### imagesize 0.15.0
 Copyright (c) 2017 Maiddog
 
-### memchr 2.8.3
+### memchr 2.8.4
 Offered as `Unlicense OR MIT`; listed here under MIT.
 Copyright (c) 2015 Andrew Gallant
 

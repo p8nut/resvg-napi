@@ -343,13 +343,13 @@ Copyright (c) 2017 Maiddog
 Offered as `Unlicense OR MIT`; listed here under MIT.
 Copyright (c) 2015 Andrew Gallant
 
-### napi 3.16.3
+### napi 3.17.0
 No copyright line in the published crate; MIT per its manifest.
 
-### napi-derive 3.7.2
+### napi-derive 3.8.0
 No copyright line in the published crate; MIT per its manifest.
 
-### napi-derive-backend 8.0.0
+### napi-derive-backend 9.0.0
 No copyright line in the published crate; MIT per its manifest.
 
 ### napi-sys 3.4.1

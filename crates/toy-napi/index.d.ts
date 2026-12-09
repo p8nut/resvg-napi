@@ -202,6 +202,7 @@ export declare namespace dep {
    * A `toy_dep::Area`, held by value.
    */
   export class Area {
+    private constructor()
     /** None when it is empty. */
     static fromXywh(x: number, y: number, width: number, height: number): dep.Area | null
     x(): number
@@ -289,6 +290,7 @@ export declare namespace dep {
    * A `toy_dep::Mark`, held by value.
    */
   export class Mark {
+    private constructor()
     flipped(): dep.Mark
     get on(): boolean
     set on(value: boolean)
@@ -358,6 +360,10 @@ export declare namespace fx {
     g: number
     b: number
   }
+  /** Plain view of a `FxRate`. */
+  export interface FxRate {
+    hz: number
+  }
   /** Any variant of `Input`. */
   export type Input = fx.InputPlain | fx.InputResult
   /** The payload-free variants of `Input`. */
@@ -375,6 +381,11 @@ export declare namespace fx {
   export interface Link {
     act: fx.Act
     inputs: Array<fx.Input>
+    target?: number
+    repeat?: number
+    keepAlpha?: boolean
+    unit?: [number, number]
+    rate?: fx.FxRate
   }
   /** Any variant of `Tone`. */
   export type Tone = fx.TonePlain | fx.ToneWeights
@@ -429,6 +440,7 @@ export declare namespace hand {
 export declare namespace toy {
   /** Read-only handle on a `toy::Album`. */
   export class Album {
+    private constructor()
     frames(): Array<toy.Frame>
     /** The first frame. */
     cover(): toy.Frame
@@ -568,6 +580,7 @@ export declare namespace toy {
    * A `toy::Color`, held by value.
    */
   export class Color {
+    private constructor()
     static fromRgb(r: number, g: number, b: number): Color
     red(): number
     setRed(r: number): void
@@ -598,6 +611,11 @@ export declare namespace toy {
     direction(): toy.Direction
     limit(): number
     origin(): toy.Point
+    /**
+     * Ticks taken before the first: a public field of a shared class, read
+     * only.
+     */
+    get headStart(): number
     /**
      * Drops this instance's reference now, not at garbage collection: every
      * later call throws `Disposed`. The value lives on while another instance
@@ -650,6 +668,7 @@ export declare namespace toy {
    * which it keeps alive. Each call finds it there again.
    */
   export class Dot {
+    private constructor()
     name(): string
     at(): toy.Vec2
     /**
@@ -667,6 +686,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Effect`. */
   export class Effect {
+    private constructor()
     name(): string
     links(): Array<fx.Link>
     /** How many links. */
@@ -685,6 +705,7 @@ export declare namespace toy {
   }
   /** Read-only view of an `Entry`. */
   export class Entry {
+    private constructor()
     get key(): toy.Key
     get origin(): toy.OriginInline | toy.OriginPath | toy.OriginPinned
     get index(): number
@@ -706,6 +727,7 @@ export declare namespace toy {
   }
   /** Read-only view of a `Frame`. */
   export class Frame {
+    private constructor()
     get layer(): toy.Layer
     get shades(): Array<toy.Shade>
     get content(): toy.Content
@@ -731,6 +753,7 @@ export declare namespace toy {
    * A `toy::Key`, held by value.
    */
   export class Key {
+    private constructor()
     static first(): toy.Key
     /** The `Key` as Rust's `Display` writes it. */
     toString(): string
@@ -755,6 +778,7 @@ export declare namespace toy {
    * which it keeps alive. Each call finds it there again.
    */
   export class Layer {
+    private constructor()
     name(): string
     items(): Array<toy.Item>
     /** The first item, if any. */
@@ -774,6 +798,7 @@ export declare namespace toy {
   }
   /** `Origin::Inline`. */
   export class OriginInline {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'inline'
     /** The bytes, as toy holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -791,6 +816,7 @@ export declare namespace toy {
   }
   /** `Origin::Pinned`. */
   export class OriginPinned {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'pinned'
     /** What the variant carries, in order. Bytes are copied out on each read. */
@@ -808,6 +834,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Pouch`. */
   export class Pouch {
+    private constructor()
     owner(): string
     label(): string
     slots(): Array<toy.Slot>
@@ -833,6 +860,7 @@ export declare namespace toy {
    * A shared, read-only `toy::Scene`.
    */
   export class Scene {
+    private constructor()
     /**
      * `root` holding the dot `a`, the layer `inner` (dots `b` and `c`, and
      * the empty layer `empty`), and the dot `d`; and the mark `x`.
@@ -885,6 +913,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Stamp`. */
   export class Stamp {
+    private constructor()
     /** The name a use refers to it by. */
     id(): string
     size(): number

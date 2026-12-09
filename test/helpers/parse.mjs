@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import binding from '../../index.js';
 import helpers, { createHelpers, parse, parseAsync, renderPng, systemFonts, systemFontsAsync } from '../../helpers.mjs';
+import { guardedParse } from '../../helpers.browser.mjs';
 
 const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
@@ -111,7 +112,7 @@ test('SVGZ: refused before parsing, with advice (#167)', async () => {
   assert.throws(() => parse(42), TypeError);
 });
 
-test('fonts: a database, files and buffers, or the system fonts', () => {
+test('fonts: a database, files and buffers, or the system fonts', async () => {
   const text = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text x="2" y="15" font-family="IBM Plex Sans">hi</text></svg>';
   const db = new fontdb.Database();
   db.loadFontData(FONT);
@@ -127,6 +128,12 @@ test('fonts: a database, files and buffers, or the system fonts', () => {
   assert.deepEqual(parse(text, { fonts: [] }).pendingFonts, ['IBM Plex Sans'], 'an empty list is no fonts');
   assert.ok(renderPng(text, { fonts: db }).equals(renderPng(text, { fonts: [FONT] })));
   assert.throws(() => parse(text, { fonts: 'x' }), TypeError);
+  // With a resolver of one's own, `fonts` is not read: nothing is loaded.
+  assert.deepEqual(parse(text, { fonts: 'x', fontResolver: new guard.FontResolver(db) }).pendingFonts, []);
+  // The option resvg 0.51 removed is refused, not ignored.
+  assert.throws(() => parse(text, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
+  await assert.rejects(parseAsync(text, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
+  assert.throws(() => guardedParse(binding, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
   // No `fonts`: the system's, one database shared.
   assert.ok(systemFonts() instanceof fontdb.Database);
   assert.equal(systemFonts(), systemFonts());

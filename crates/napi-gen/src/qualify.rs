@@ -45,9 +45,41 @@ pub fn qualify(files: &mut [syn::File], module: &str, names: &BTreeSet<String>) 
     }
     let module: syn::Path =
         syn::parse_str(module).unwrap_or_else(|e| panic!("`{module}`: not a module path: {e}"));
-    let mut q = Qualify { module, names };
     for f in files {
-        q.visit_file_mut(f);
+        // A name the file imports (`use other::Color;`) is that import's, not
+        // the crate's own.
+        let mut imported = BTreeSet::new();
+        for item in &f.items {
+            if let Item::Use(u) = item {
+                // `use crate::Color;` names the crate's own.
+                let own = matches!(&u.tree, syn::UseTree::Path(p)
+                    if ["crate", "self", "super"].contains(&p.ident.to_string().as_str()));
+                if !own {
+                    imports(&u.tree, &mut imported);
+                }
+            }
+        }
+        let own: BTreeSet<String> = names.difference(&imported).cloned().collect();
+        Qualify {
+            module: module.clone(),
+            names: &own,
+        }
+        .visit_file_mut(f);
+    }
+}
+
+/// The names a `use` tree brings into scope.
+fn imports(tree: &syn::UseTree, out: &mut BTreeSet<String>) {
+    match tree {
+        syn::UseTree::Path(p) => imports(&p.tree, out),
+        syn::UseTree::Name(n) => {
+            out.insert(n.ident.to_string());
+        }
+        syn::UseTree::Rename(r) => {
+            out.insert(r.rename.to_string());
+        }
+        syn::UseTree::Group(g) => g.items.iter().for_each(|t| imports(t, out)),
+        syn::UseTree::Glob(_) => {}
     }
 }
 
@@ -121,6 +153,33 @@ mod tests {
         assert!(out.contains("type Target = dep :: Color"), "{out}");
         assert!(out.contains("Solid (dep :: Color)"), "{out}");
         assert!(out.contains("Other (other :: Color)"), "{out}");
+    }
+
+    #[test]
+    fn an_imported_name_is_the_import_s() {
+        let mut f: [syn::File; 2] = [
+            syn::parse_quote! {
+                use other::Color;
+                pub struct Ink { pub c: Color }
+            },
+            syn::parse_quote! {
+                use other::{Shade as Color, Mode};
+                pub struct Dye { pub c: Color }
+            },
+        ];
+        let mut own: [syn::File; 1] = [syn::parse_quote! {
+            use crate::Color;
+            pub struct Ink { pub c: Color }
+        }];
+        qualify(&mut own, "dep", &names(&["Color"]));
+        let out = own[0].to_token_stream().to_string();
+        assert!(out.contains("pub c : dep :: Color"), "{out}");
+        qualify(&mut f, "dep", &names(&["Color"]));
+        for f in &f {
+            let out = f.to_token_stream().to_string();
+            assert!(out.contains("pub c : Color"), "{out}");
+            assert!(!out.contains("dep :: Color"), "{out}");
+        }
     }
 
     #[test]

@@ -101,6 +101,8 @@ test('PositionedGlyph.font is a usvg.FontKey, and tree.font(key) its face', () =
   // A copy per read: changing one leaves the next read alone.
   bytes[0] ^= 0xff;
   assert.ok(data.asBytes().equals(FONT));
+  // The face's index in its file: a public field, read only.
+  assert.equal(data.index, 0);
   // A key of another tree (an empty one) is none of this one's faces.
   assert.equal(usvg.Tree.fromStr('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>').font(glyph.font), null);
 });
@@ -117,12 +119,12 @@ test('usvg.FontdbResolver: over a database, or the system fonts', () => {
   assert.ok(usvg.FontdbResolver.system() instanceof usvg.FontdbResolver);
 });
 
-test('guard.FontResolver: the faces a database loaded, shared by every parse over it', () => {
+test('guard.FontResolver: a font file read once while trees use it', () => {
   const db = database();
   const trees = [1, 2].map(() => usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: new guard.FontResolver(db) }));
-  // Rust side, the two trees hold one `Arc` of the face's bytes, loaded once
-  // for the database; JS reads a copy each time, so it can only see the
-  // same content.
+  // Rust side, the trees share one `Arc` of a file's bytes, held weakly by
+  // the cache (src/guard.rs tests that); JS reads a copy each time, so it
+  // can only see the same content.
   const [a, b] = trees.map((t) => t.font(glyphOf(t).font).asBytes());
   assert.ok(a.equals(FONT) && b.equals(FONT));
   // A face loaded from a file the same way.

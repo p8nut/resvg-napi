@@ -31,6 +31,13 @@ test('an option struct is a partial object over Default', () => {
 // `Point` a read-only class.
 test('a plain data struct is an object copy', () => {
   assert.deepEqual(new toy.toy.Counter().origin(), { x: 0, y: 0 });
+  // A shared class's public field: a getter, no setter.
+  const shared = new toy.toy.Counter();
+  assert.equal(shared.headStart, 2);
+  assert.throws(() => {
+    'use strict';
+    shared.headStart = 5;
+  }, TypeError);
 });
 
 test('a unit enum is a string enum, and a wrong variant throws', () => {
@@ -911,7 +918,16 @@ test('a re-exported crate: its clashing names keyed by module, its types through
   assert.equal(effect.isEmpty(), false);
   assert.deepEqual(effect.links(), [
     // `fx::Color`, not the toy's `Color`: keyed by the module.
-    { act: { type: 'tint', value: { r: 1, g: 0.5, b: 0 } }, inputs: [{ type: 'source' }] },
+    // Optional integers, a boolean and a pair, set.
+    {
+      act: { type: 'tint', value: { r: 1, g: 0.5, b: 0 } },
+      inputs: [{ type: 'source' }],
+      target: -1,
+      repeat: 3,
+      keepAlpha: true,
+      unit: [0.5, 2],
+      rate: { hz: 60 },
+    },
     // A union carried by a union's variant, an array of numbers, and a
     // `usize` payload.
     {

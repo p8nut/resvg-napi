@@ -21,6 +21,14 @@ pub struct Grid {
     pub height: f32,
 }
 
+/// How often an act runs: a name of fx's own that starts with the
+/// namespace's (`fx.FxRate`, not `fx.Rate`). Not `Copy`: an optional
+/// field of a `Copy` object type is cloned, which clippy refuses.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FxRate {
+    pub hz: f32,
+}
+
 /// How an act tones what it reads: four weights (a fixed-size array), or
 /// gray.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,6 +58,16 @@ pub enum Act<I> {
 pub struct Link<I> {
     pub act: Act<I>,
     pub inputs: Vec<Input>,
+    /// Where the act centres, or the middle: an optional integer.
+    pub target: Option<i32>,
+    /// How many times it repeats, or once.
+    pub repeat: Option<u8>,
+    /// Whether it keeps alpha, or as the act decides.
+    pub keep_alpha: Option<bool>,
+    /// Its unit, or the grid's: an optional pair.
+    pub unit: Option<(f32, f32)>,
+    /// How often it runs, or once.
+    pub rate: Option<FxRate>,
 }
 
 /// Links over a grid, each reading earlier ones.

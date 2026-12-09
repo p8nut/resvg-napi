@@ -294,11 +294,23 @@ pub fn generate(config: &Config, head: TokenStream, tail: TokenStream) -> Output
     for code in surface.0.values_mut() {
         *code = spell(std::mem::take(code), &spelled);
     }
+    // The items a re-exported crate's qualified types are emitted as, named
+    // with their namespace's prefix already (`crate::qualify`).
+    let prefixed: BTreeSet<String> = found
+        .crate_modules
+        .iter()
+        .flat_map(|(m, &i)| {
+            found.sources[i]
+                .qualified
+                .iter()
+                .map(move |n| crate::vocab::data_ident(&format!("{m}::{n}")).to_string())
+        })
+        .collect();
     assemble(
         &config,
         &manifest,
         surface,
-        &classes.shared_names(),
+        (&classes.shared_names(), &prefixed),
         statics,
         (head, tail),
         &mut log,
@@ -415,7 +427,12 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
         by_module.entry(m).or_default().push(file.clone());
     }
     for (m, &i) in &crate_modules {
-        by_module.insert(m.clone(), sources[i].files.clone());
+        let had = by_module.insert(m.clone(), sources[i].files.clone());
+        assert!(
+            had.is_none(),
+            "{}: re-exported as `{m}`, a module the primary crate has files of its own in",
+            sources[i].root_str
+        );
     }
 
     // Enums count as well as structs, and they count together: `payload_enums`
@@ -1576,7 +1593,7 @@ fn assemble(
     config: &Config,
     manifest: &Path,
     surface: Surface,
-    shared_names: &BTreeSet<String>,
+    (shared_names, prefixed): (&BTreeSet<String>, &BTreeSet<String>),
     statics: Vec<crate::statics::Static>,
     (head, tail): (TokenStream, TokenStream),
     log: &mut Log,
@@ -1591,7 +1608,7 @@ fn assemble(
             (ns, code)
         })
         .collect();
-    let surfaces = namespaced(&parts, shared_names);
+    let surfaces = namespaced(&parts, shared_names, prefixed);
     for line in surfaces.report {
         say!(log, "{line}");
     }

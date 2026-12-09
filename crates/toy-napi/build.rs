@@ -300,7 +300,7 @@ fn main() {
     // (`toy::Color` is another).
     assert_eq!(
         lines("data types emitted"),
-        ["data types emitted: Dot, Entry, Frame, Gem, Link, Point, Slot, fx::Color"],
+        ["data types emitted: Dot, Entry, Frame, FxRate, Gem, Link, Point, Slot, fx::Color"],
         "the data types"
     );
     assert_eq!(

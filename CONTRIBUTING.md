@@ -713,7 +713,14 @@ is a number list; a payload enum may carry another, one level deep, with no
 class inside; a `usize` a variant carries is a `number` (saturating `u32`);
 a `Vec` of payload enums is a list of unions; an `Option<&T>` getter of an
 owned, non-class type returns a copy or `null`; a borrowed `Clone` class held
-behind an `Arc` is returned as a copy.
+behind an `Arc` is returned as a copy; an `Option` of an integer, a `bool`
+or a tuple of mapped values (`Option<(f32, f32)>`, `[number, number]`) is
+optional; a shared class's (`Arc`-held) public fields of plain types are
+read-only getters (`usvg.FontData.index`). Only the names `qualify` keyed
+keep a prefix-like ident (`fx.FxRate` stays `FxRate`), and a name a crate
+file imports from elsewhere (`use other::Color;`) is not rewritten.
+`scripts/dts-aliases.mts` also declares `private constructor()` in every
+class with none, so TypeScript refuses `new usvg.FontKey()` as napi does.
 
 ### Async twins
 

@@ -1,8 +1,3 @@
-ConvolveMatrix member not exposed: kernel_unit_length: Option<(f32,f32)>
-ConvolveMatrix member not exposed: target_x: Option<i32>
-ConvolveMatrix member not exposed: target_y: Option<i32>
-ConvolveMatrix: partial mapping, emitted as read-only class ConvolveMatrix
-DiffuseLighting member not exposed: kernel_unit_length: Option<(f32,f32)>
 DiffuseLighting member not exposed: new: Self
 DiffuseLighting: partial mapping, emitted as read-only class DiffuseLighting
 FaceInfo member that rules out an object (a getter instead): id: ID
@@ -33,7 +28,6 @@ Span member that rules out an object (a getter instead): positioned_glyphs: Vec<
 Span member that rules out an object (a getter instead): stroke: Option<Stroke>
 Span member that rules out an object (a getter instead): underline: Option<Box<Path>>
 Span: partial mapping, emitted as read-only class Span
-SpecularLighting member not exposed: kernel_unit_length: Option<(f32,f32)>
 SpecularLighting member not exposed: new: Self
 SpecularLighting: partial mapping, emitted as read-only class SpecularLighting
 Stroke member not exposed: to_tiny_skia: tiny_skia_path::Stroke (Config::not_data)
@@ -70,7 +64,6 @@ filtra_types::Node member that rules out an object (a getter instead): primitive
 filtra_types::Node: partial mapping, emitted as read-only class FiltraTypesNode
 names defined more than once across the sources, keyed by module: BlendMode, Color, ColorInterpolation, Filter, Node
 not aliased: fontdb.Source: a type named Source exists already, so its union is spelled out
-object (f32,f32) skipped: not a public struct
 object Self skipped: not a public struct
 payload enums emitted as unions: BaselineShift, ColorMatrix, CompositeOperator, FilterFunction, FontFamily, ImageKind, Input, LightSource, Paint, PathSegment, Primitive, Source, TextFlow, TransferFunction
 payload enums found: BaselineShift(4), ColorMatrix(4), CompositeOperator(7), Error(6), Family(6), FilterFunction(10), FontFamily(6), ImageKind(5), Input(3), LightSource(3), Node(4), Paint(4), PathSegment(5), Primitive(17), Source(3), TextFlow(2), TransferFunction(5)

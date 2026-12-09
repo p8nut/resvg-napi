@@ -79,7 +79,6 @@ function everyClass() {
     'usvg.Pattern': tree.patterns()[0],
     'usvg.Filter': tree.filters()[0],
     'filtra_types.Node': tree.filters()[0].nodes()[0],
-    'filtra_types.ConvolveMatrix': primitive('convolveMatrix'),
     'filtra_types.DiffuseLighting': primitive('diffuseLighting'),
     'filtra_types.SpecularLighting': primitive('specularLighting'),
     'usvg.LinearGradient': tree.linearGradients()[0],

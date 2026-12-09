@@ -133,6 +133,8 @@ pub const GEN: Config = Config {
             provide: "v.resolver()?",
             doc: "A `guard.FontResolver` over a `fontdb.Database`, recording the\n\
                   named families the database lacks, or a `usvg.FontdbResolver`.\n\
+                  Either keeps its database as it was when made: a font loaded\n\
+                  into the database later (copy on write) is not seen by it.\n\
                   Left out, no font is selected, as in Rust: text renders nothing.",
         },
         // `Options::default_size` is a `tiny_skia.Size` (Q39), which has no

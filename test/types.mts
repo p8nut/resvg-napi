@@ -224,7 +224,11 @@ function fontsAndFilters(tree: usvg.Tree, resolvers: usvg.Resolvers): void {
     const key: usvg.FontKey = node.value.layouted()[0].positionedGlyphs[0].font;
     const data: usvg.FontData | null = tree.font(key);
     const bytes: Buffer | undefined = data?.asBytes();
+    const index: number | undefined = data?.index;
     void bytes;
+    void index;
+    // @ts-expect-error a key has no constructor: only a glyph hands one out
+    void new usvg.FontKey();
   }
   for (const filter of tree.filters()) {
     for (const n of filter.nodes()) {

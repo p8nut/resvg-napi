@@ -6,9 +6,6 @@
 // runtime has the symbol.
 
 export declare namespace filtra_types {
-  export interface ConvolveMatrix {
-    [Symbol.dispose](): void
-  }
   export interface DiffuseLighting {
     [Symbol.dispose](): void
   }
@@ -235,30 +232,12 @@ export declare function setLogLevel(level: 'off' | 'error' | 'warn' | 'info' | '
 export declare function takeLogs(): Array<string>
 
 export declare namespace filtra_types {
-  /** Read-only view of a `ConvolveMatrix`. */
-  export class ConvolveMatrix {
-    get orderX(): number
-    get orderY(): number
-    get kernel(): Array<number>
-    get divisor(): number | null
-    get bias(): number
-    get edgeMode(): filtra_types.EdgeMode
-    get preserveAlpha(): boolean
-    /**
-     * Drops this instance's value now, not at garbage collection: every later
-     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
-     * the symbol, for `using`. Harmless twice.
-     */
-    dispose(): void
-    /** Whether `dispose()` has been called. */
-    get disposed(): boolean
-    /** The class name, for `Object.prototype.toString`. */
-    get [globalThis.Symbol.toStringTag](): string
-  }
   /** Read-only view of a `DiffuseLighting`. */
   export class DiffuseLighting {
+    private constructor()
     get surfaceScale(): number
     get diffuseConstant(): number
+    get kernelUnitLength(): [number, number] | null
     get lightingColor(): filtra_types.Color
     get lightSource(): filtra_types.LightSource
     /**
@@ -274,6 +253,7 @@ export declare namespace filtra_types {
   }
   /** Read-only view of a `filtra_types::Node`. */
   export class Node {
+    private constructor()
     get primitive(): filtra_types.Primitive
     get inputs(): Array<filtra_types.Input>
     get subregion(): filtra_types.Subregion
@@ -291,9 +271,11 @@ export declare namespace filtra_types {
   }
   /** Read-only view of a `SpecularLighting`. */
   export class SpecularLighting {
+    private constructor()
     get surfaceScale(): number
     get specularConstant(): number
     get specularExponent(): number
+    get kernelUnitLength(): [number, number] | null
     get lightingColor(): filtra_types.Color
     get lightSource(): filtra_types.LightSource
     /**
@@ -376,6 +358,19 @@ export declare namespace filtra_types {
   export interface CompositeOperatorPlain {
     /** Discriminant. Narrow on this. */
     type: 'over' | 'in' | 'out' | 'atop' | 'xor' | 'lighter'
+  }
+  /** Plain view of a `ConvolveMatrix`. */
+  export interface ConvolveMatrix {
+    orderX: number
+    orderY: number
+    kernel: Array<number>
+    divisor?: number
+    bias: number
+    targetX?: number
+    targetY?: number
+    edgeMode: filtra_types.EdgeMode
+    kernelUnitLength?: [number, number]
+    preserveAlpha: boolean
   }
   /** Plain view of a `DisplacementMap`. */
   export interface DisplacementMap {
@@ -876,6 +871,7 @@ export declare namespace fontdb {
   }
   /** Read-only view of a `FaceInfo`. */
   export class FaceInfo {
+    private constructor()
     get id(): fontdb.ID
     get source(): fontdb.SourceBinary | fontdb.SourceFile | fontdb.SourceSharedFile
     get index(): number
@@ -915,6 +911,7 @@ export declare namespace fontdb {
    * A `usvg::fontdb::ID`, held by value.
    */
   export class ID {
+    private constructor()
     /**
      * Creates a dummy ID.
      *
@@ -938,6 +935,7 @@ export declare namespace fontdb {
   }
   /** `Source::Binary`. */
   export class SourceBinary {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'binary'
     /** The bytes, as usvg::fontdb holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -955,6 +953,7 @@ export declare namespace fontdb {
   }
   /** `Source::SharedFile`. */
   export class SourceSharedFile {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'sharedFile'
     /** What the variant carries, in order. Bytes are copied out on each read. */
@@ -1103,9 +1102,9 @@ export declare namespace guard {
    * `usvg.Resolvers.font`. Text in such a family is drawn with a fallback
    * face, or not at all.
    *
-   * Every resolver over the same database shares the faces it loaded: a face
-   * used by several parses is read once, and its bytes are dropped with the
-   * database.
+   * Every resolver shares the font files it read: a file used by several
+   * parses, or several faces of one collection, is read once while a tree
+   * uses it, and its bytes are freed with the last tree using them.
    *
    * `misses()` lists the missing families. Use one instance per parse: an
    * instance used for several lists the misses of them all.
@@ -1113,7 +1112,8 @@ export declare namespace guard {
   export class FontResolver {
     /**
      * Over `db`, shared rather than copied; left out, an empty database,
-     * with which text renders nothing.
+     * with which text renders nothing. The resolver keeps the database as it
+     * is now: a font loaded into `db` later (copy on write) is not seen.
      */
     constructor(db?: fontdb.Database | undefined | null)
     /**
@@ -1242,6 +1242,7 @@ export declare namespace svgtypes {
    * A `svgtypes::Color`, held by value.
    */
   export class Color {
+    private constructor()
     /** Constructs a new `Color` from RGB values. */
     static newRgb(red: number, green: number, blue: number): Color
     /** Constructs a new `Color` from RGBA values. */
@@ -1307,6 +1308,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Color`, held by value.
    */
   export class Color {
+    private constructor()
     /**
      * Creates a new color from 4 components.
      *
@@ -1402,6 +1404,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::ColorU8`, held by value.
    */
   export class ColorU8 {
+    private constructor()
     /** Creates a new color. */
     static fromRgba(r: number, g: number, b: number, a: number): tiny_skia.ColorU8
     /** Returns color's red component. */
@@ -1444,6 +1447,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntRect`, held by value.
    */
   export class IntRect {
+    private constructor()
     /** Creates a new `IntRect`. */
     static fromXywh(x: number, y: number, width: number, height: number): tiny_skia.IntRect | null
     /** Creates a new `IntRect`. */
@@ -1507,6 +1511,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntSize`, held by value.
    */
   export class IntSize {
+    private constructor()
     /** Creates a new `IntSize` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.IntSize | null
     /** Returns width. */
@@ -1556,6 +1561,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::NonZeroRect`, held by value.
    */
   export class NonZeroRect {
+    private constructor()
     /** Creates new `NonZeroRect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.NonZeroRect | null
     /** Creates new `NonZeroRect`. */
@@ -1715,6 +1721,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Point`, held by value.
    */
   export class Point {
+    private constructor()
     /** Creates a new `Point`. */
     static fromXy(x: number, y: number): tiny_skia.Point
     /** Creates a point at 0x0 position. */
@@ -1805,6 +1812,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColor`, held by value.
    */
   export class PremultipliedColor {
+    private constructor()
     /**
      * Returns color's red component.
      *
@@ -1855,6 +1863,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColorU8`, held by value.
    */
   export class PremultipliedColorU8 {
+    private constructor()
     /**
      * Creates a new premultiplied color.
      *
@@ -1918,6 +1927,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Rect`, held by value.
    */
   export class Rect {
+    private constructor()
     /** Creates new `Rect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.Rect | null
     /** Creates new `Rect`. */
@@ -2007,6 +2017,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Size`, held by value.
    */
   export class Size {
+    private constructor()
     /** Creates a new `Size` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.Size | null
     /** Returns width. */
@@ -2052,6 +2063,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Transform`, held by value.
    */
   export class Transform {
+    private constructor()
     /** Creates an identity transform. */
     static identity(): tiny_skia.Transform
     /**
@@ -2245,6 +2257,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class ClipPath {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2281,6 +2294,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Fill`. */
   export class Fill {
+    private constructor()
     get paint(): usvg.Paint
     get opacity(): number
     get rule(): usvg.FillRule
@@ -2297,6 +2311,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::filter::Filter`. */
   export class Filter {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2329,8 +2344,11 @@ export declare namespace usvg {
    * A shared, read-only `usvg::FontData`.
    */
   export class FontData {
+    private constructor()
     /** Returns the font file. */
     asBytes(): Buffer
+    /** The index of the face within a font collection, or 0. */
+    get index(): number
     /**
      * Drops this instance's reference now, not at garbage collection: every
      * later call throws `Disposed`. The value lives on while another instance
@@ -2384,6 +2402,7 @@ export declare namespace usvg {
    * A `usvg::FontKey`, held by value.
    */
   export class FontKey {
+    private constructor()
     /**
      * Ends this instance: every later call throws `Disposed`. It holds a copy,
      * so nothing is freed: this is for uniformity.
@@ -2409,6 +2428,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Group {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2541,6 +2561,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Image {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2602,6 +2623,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::GIF`. */
   export class ImageKindGif {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'gif'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2619,6 +2641,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::JPEG`. */
   export class ImageKindJpeg {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'jpeg'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2636,6 +2659,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::PNG`. */
   export class ImageKindPng {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'png'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2653,6 +2677,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::WEBP`. */
   export class ImageKindWebp {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'webp'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2670,6 +2695,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::LinearGradient`. */
   export class LinearGradient {
+    private constructor()
     /** `x1` coordinate. */
     x1(): number
     /** `y1` coordinate. */
@@ -2721,6 +2747,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Mask {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2774,6 +2801,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Path {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2864,6 +2892,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Pattern {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2900,6 +2929,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `PositionedGlyph`. */
   export class PositionedGlyph {
+    private constructor()
     get fontSize(): number
     get transform(): tiny_skia.Transform
     get outlineTransform(): tiny_skia.Transform
@@ -2921,6 +2951,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::RadialGradient`. */
   export class RadialGradient {
+    private constructor()
     /** `cx` coordinate. */
     cx(): number
     /** `cy` coordinate. */
@@ -2969,6 +3000,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Span`. */
   export class Span {
+    private constructor()
     get fill(): usvg.Fill | null
     get stroke(): usvg.Stroke | null
     get paintOrder(): usvg.PaintOrder
@@ -2993,6 +3025,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Stroke`. */
   export class Stroke {
+    private constructor()
     get paint(): usvg.Paint
     get dasharray(): Array<number> | null
     get dashoffset(): number
@@ -3021,6 +3054,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Text {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -3138,6 +3172,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextChunk`. */
   export class TextChunk {
+    private constructor()
     get x(): number | null
     get y(): number | null
     get anchor(): usvg.TextAnchor
@@ -3157,6 +3192,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecoration`. */
   export class TextDecoration {
+    private constructor()
     get underline(): usvg.TextDecorationStyle | null
     get overline(): usvg.TextDecorationStyle | null
     get lineThrough(): usvg.TextDecorationStyle | null
@@ -3173,6 +3209,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecorationStyle`. */
   export class TextDecorationStyle {
+    private constructor()
     get fill(): usvg.Fill | null
     get stroke(): usvg.Stroke | null
     get paintOrder(): usvg.PaintOrder
@@ -3189,6 +3226,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::TextPath`. */
   export class TextPath {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -3217,6 +3255,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextSpan`. */
   export class TextSpan {
+    private constructor()
     get start(): number
     get end(): number
     get fill(): usvg.Fill | null
@@ -3254,6 +3293,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Tree {
+    private constructor()
     /**
      * Parses `Tree` from an SVG data.
      *
@@ -3635,6 +3675,8 @@ export declare namespace usvg {
      *
      * A `guard.FontResolver` over a `fontdb.Database`, recording the
      * named families the database lacks, or a `usvg.FontdbResolver`.
+     * Either keeps its database as it was when made: a font loaded
+     * into the database later (copy on write) is not seen by it.
      * Left out, no font is selected, as in Rust: text renders nothing.
      */
     font?: guard.FontResolver | usvg.FontdbResolver

@@ -660,6 +660,8 @@ pub struct UsvgResolvers<'a> {
     #[doc = ""]
     #[doc = " A `guard.FontResolver` over a `fontdb.Database`, recording the"]
     #[doc = " named families the database lacks, or a `usvg.FontdbResolver`."]
+    #[doc = " Either keeps its database as it was when made: a font loaded"]
+    #[doc = " into the database later (copy on write) is not seen by it."]
     #[doc = " Left out, no font is selected, as in Rust: text renders nothing."]
     pub font:
         Option<Either<ClassInstance<'a, GuardFontResolver>, ClassInstance<'a, UsvgFontdbResolver>>>,
@@ -1382,10 +1384,20 @@ pub type FiltraTypesCompositeOperatorUnion =
 pub struct FiltraTypesComposite {
     pub operator: FiltraTypesCompositeOperatorUnion,
 }
-#[doc = " Read-only view of a `ConvolveMatrix`."]
-#[napi(js_name = "ConvolveMatrix", namespace = "filtra_types")]
+#[doc = " Plain view of a `ConvolveMatrix`."]
+#[napi(object, js_name = "ConvolveMatrix", namespace = "filtra_types")]
+#[derive(Clone)]
 pub struct FiltraTypesConvolveMatrix {
-    inner: napi_support::Slot<napi_support::Projection<usvg::filtra_types::ConvolveMatrix>>,
+    pub order_x: u32,
+    pub order_y: u32,
+    pub kernel: Vec<f64>,
+    pub divisor: Option<f64>,
+    pub bias: f64,
+    pub target_x: Option<i32>,
+    pub target_y: Option<i32>,
+    pub edge_mode: FiltraTypesEdgeMode,
+    pub kernel_unit_length: Option<(f64, f64)>,
+    pub preserve_alpha: bool,
 }
 #[doc = " Read-only view of a `DiffuseLighting`."]
 #[napi(js_name = "DiffuseLighting", namespace = "filtra_types")]
@@ -1768,10 +1780,10 @@ pub struct FiltraTypesPrimitiveComposite {
 #[doc = " `Primitive::ConvolveMatrix`."]
 #[napi(
     object,
-    object_from_js = false,
     js_name = "PrimitiveConvolveMatrix",
     namespace = "filtra_types"
 )]
+#[derive(Clone)]
 pub struct FiltraTypesPrimitiveConvolveMatrix {
     #[doc = " Discriminant. Narrow on this."]
     #[napi(ts_type = "'convolveMatrix'")]
@@ -6048,6 +6060,12 @@ impl UsvgFontData {
             .map_err(napi_support::coded)?;
         Ok(__v.to_vec().into())
     }
+    #[doc = " The index of the face within a font collection, or 0."]
+    #[napi(getter, js_name = "index")]
+    pub fn field_index(&self) -> Result<u32, String> {
+        let __v = self.__ref()?;
+        Ok(__v.index)
+    }
     #[doc = " Drops this instance's reference now, not at garbage collection: every"]
     #[doc = " later call throws `Disposed`. The value lives on while another instance"]
     #[doc = " holds it."]
@@ -8773,81 +8791,24 @@ impl From<&usvg::filtra_types::Composite> for FiltraTypesComposite {
         }
     }
 }
-impl FiltraTypesConvolveMatrix {
-    #[allow(dead_code)]
-    fn wrap(inner: usvg::filtra_types::ConvolveMatrix) -> Self {
-        Self::__proj(napi_support::Projection::owned(inner))
-    }
-    fn __proj(inner: napi_support::Projection<usvg::filtra_types::ConvolveMatrix>) -> Self {
+impl From<&usvg::filtra_types::ConvolveMatrix> for FiltraTypesConvolveMatrix {
+    fn from(v: &usvg::filtra_types::ConvolveMatrix) -> Self {
         Self {
-            inner: napi_support::Slot::new(inner),
+            order_x: v.order_x,
+            order_y: v.order_y,
+            kernel: v.kernel.clone().iter().map(|v| f64::from(*v)).collect(),
+            divisor: v.divisor.map(f64::from),
+            bias: f64::from(v.bias),
+            target_x: v.target_x,
+            target_y: v.target_y,
+            edge_mode: FiltraTypesEdgeMode::from(v.edge_mode),
+            kernel_unit_length: v
+                .kernel_unit_length
+                .clone()
+                .as_ref()
+                .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1))),
+            preserve_alpha: v.preserve_alpha,
         }
-    }
-}
-#[napi(namespace = "filtra_types")]
-impl FiltraTypesConvolveMatrix {
-    #[napi(getter)]
-    pub fn order_x(&self) -> Result<u32, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.order_x
-        })
-    }
-    #[napi(getter)]
-    pub fn order_y(&self) -> Result<u32, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.order_y
-        })
-    }
-    #[napi(getter)]
-    pub fn kernel(&self) -> Result<Vec<f64>, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.kernel.clone().iter().map(|v| f64::from(*v)).collect()
-        })
-    }
-    #[napi(getter)]
-    pub fn divisor(&self) -> Result<Option<f64>, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.divisor.map(f64::from)
-        })
-    }
-    #[napi(getter)]
-    pub fn bias(&self) -> Result<f64, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            f64::from(v.bias)
-        })
-    }
-    #[napi(getter)]
-    pub fn edge_mode(&self) -> Result<FiltraTypesEdgeMode, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            FiltraTypesEdgeMode::from(v.edge_mode)
-        })
-    }
-    #[napi(getter)]
-    pub fn preserve_alpha(&self) -> Result<bool, String> {
-        let __inner = self.inner.get("ConvolveMatrix")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.preserve_alpha
-        })
     }
 }
 impl FiltraTypesDiffuseLighting {
@@ -8879,6 +8840,18 @@ impl FiltraTypesDiffuseLighting {
             let __p = __inner;
             let v = __p.get();
             f64::from(v.diffuse_constant)
+        })
+    }
+    #[napi(getter)]
+    pub fn kernel_unit_length(&self) -> Result<Option<(f64, f64)>, String> {
+        let __inner = self.inner.get("DiffuseLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.kernel_unit_length
+                .clone()
+                .as_ref()
+                .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1)))
         })
     }
     #[napi(getter)]
@@ -9010,6 +8983,18 @@ impl FiltraTypesSpecularLighting {
             let __p = __inner;
             let v = __p.get();
             f64::from(v.specular_exponent)
+        })
+    }
+    #[napi(getter)]
+    pub fn kernel_unit_length(&self) -> Result<Option<(f64, f64)>, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.kernel_unit_length
+                .clone()
+                .as_ref()
+                .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1)))
         })
     }
     #[napi(getter)]
@@ -9339,18 +9324,10 @@ fn filtra_types_primitive_to_js(
                 value: FiltraTypesComposite::from(v),
             })
         }
-        usvg::filtra_types::Primitive::<usvg::Group>::ConvolveMatrix(_) => {
+        usvg::filtra_types::Primitive::<usvg::Group>::ConvolveMatrix(v) => {
             Either17::E(FiltraTypesPrimitiveConvolveMatrix {
                 r#type: "convolveMatrix".to_string(),
-                value: FiltraTypesConvolveMatrix::__proj(
-                    p.then(|__e| match __e {
-                        usvg::filtra_types::Primitive::<usvg::Group>::ConvolveMatrix(__v) => {
-                            Some(__v)
-                        }
-                        _ => None,
-                    })
-                    .expect("the variant matched"),
-                ),
+                value: FiltraTypesConvolveMatrix::from(v),
             })
         }
         usvg::filtra_types::Primitive::<usvg::Group>::DiffuseLighting(_) => {
@@ -11133,21 +11110,6 @@ impl UsvgImageKindWebp {
     }
 }
 #[napi(namespace = "filtra_types")]
-impl FiltraTypesConvolveMatrix {
-    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
-    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
-    #[doc = " the symbol, for `using`. Harmless twice."]
-    #[napi]
-    pub fn dispose(&mut self) -> Result<(), String> {
-        self.inner.dispose("ConvolveMatrix")
-    }
-    #[doc = " Whether `dispose()` has been called."]
-    #[napi(getter)]
-    pub fn disposed(&self) -> bool {
-        self.inner.disposed()
-    }
-}
-#[napi(namespace = "filtra_types")]
 impl FiltraTypesDiffuseLighting {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
     #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
@@ -11247,7 +11209,6 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         return Ok(());
     }
     let classes: &[(Option<&str>, &str)] = &[
-        (Some("filtra_types"), "ConvolveMatrix"),
         (Some("filtra_types"), "DiffuseLighting"),
         (Some("filtra_types"), "Node"),
         (Some("filtra_types"), "SpecularLighting"),
@@ -11952,7 +11913,7 @@ impl UsvgFontData {
             &env,
             &this,
             "FontData",
-            &["disposed"],
+            &["index", "disposed"],
             &[],
             depth,
             options,
@@ -12607,44 +12568,6 @@ impl UsvgImageKindWebp {
     }
 }
 #[napi(namespace = "filtra_types")]
-impl FiltraTypesConvolveMatrix {
-    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
-    #[napi(symbol_for = "nodejs.util.inspect.custom")]
-    pub fn inspect_custom(
-        &self,
-        env: Env,
-        this: This,
-        depth: Option<f64>,
-        options: Object,
-        inspect: Function<FnArgs<(Object, Object)>, String>,
-    ) -> Result<String> {
-        napi_support::inspect(
-            &env,
-            &this,
-            "ConvolveMatrix",
-            &[
-                "orderX",
-                "orderY",
-                "kernel",
-                "divisor",
-                "bias",
-                "edgeMode",
-                "preserveAlpha",
-                "disposed",
-            ],
-            &[],
-            depth,
-            options,
-            inspect,
-        )
-    }
-    #[doc = " The class name, for `Object.prototype.toString`."]
-    #[napi(getter, well_known_symbol = "toStringTag")]
-    pub fn to_string_tag(&self) -> String {
-        "ConvolveMatrix".to_string()
-    }
-}
-#[napi(namespace = "filtra_types")]
 impl FiltraTypesDiffuseLighting {
     #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
     #[napi(symbol_for = "nodejs.util.inspect.custom")]
@@ -12663,6 +12586,7 @@ impl FiltraTypesDiffuseLighting {
             &[
                 "surfaceScale",
                 "diffuseConstant",
+                "kernelUnitLength",
                 "lightingColor",
                 "lightSource",
                 "disposed",
@@ -12699,6 +12623,7 @@ impl FiltraTypesSpecularLighting {
                 "surfaceScale",
                 "specularConstant",
                 "specularExponent",
+                "kernelUnitLength",
                 "lightingColor",
                 "lightSource",
                 "disposed",

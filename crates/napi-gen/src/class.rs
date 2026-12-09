@@ -1964,6 +1964,35 @@ impl<'a> Classes<'a> {
                 });
             }
         }
+        // A shared, read-only value: a getter per public field of a [`Prim`]
+        // type, read through the `Arc` (no setter: the value is shared).
+        if matches!(class.holding, Holding::Shared | Holding::SharedCow)
+            && let Fields::Named(named) = &st.fields
+        {
+            for f in named.named.iter().filter(|f| is_pub(&f.vis)) {
+                let (Some(id), Some(p)) = (&f.ident, Prim::of(&f.ty)) else {
+                    continue;
+                };
+                let get = format_ident!("field_{id}");
+                if !taken.insert(id.to_string()) || !taken.insert(get.to_string()) {
+                    continue;
+                }
+                let (label, jt, read_f) = (
+                    lower_camel(&id.to_string()),
+                    p.js(),
+                    p.js_out(&quote!(__v.#id)),
+                );
+                let doc = docs(&f.attrs);
+                methods.extend(quote! {
+                    #(#doc)*
+                    #[napi(getter, js_name = #label)]
+                    pub fn #get(&self) -> Result<#jt, String> {
+                        let __v = #read;
+                        Ok(#read_f)
+                    }
+                });
+            }
+        }
 
         let root = src.root;
         let mut doc = docs(&st.attrs);

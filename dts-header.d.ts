@@ -6,9 +6,6 @@
 // runtime has the symbol.
 
 export declare namespace filtra_types {
-  export interface ConvolveMatrix {
-    [Symbol.dispose](): void
-  }
   export interface DiffuseLighting {
     [Symbol.dispose](): void
   }

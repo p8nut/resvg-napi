@@ -103,6 +103,22 @@ test('a filter\'s graph: filtra_types nodes, unions nested in unions', () => {
   assert.equal(typeof flood.subregion, 'object');
 });
 
+test('a convolve matrix: its optional target and kernel unit length', () => {
+  const svg = (attrs) => `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+    <filter id="f"><feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" ${attrs}/></filter>
+    <rect width="10" height="10" filter="url(#f)"/></svg>`;
+  const convolve = (attrs) => {
+    const [filter] = groups(usvg.Tree.fromStr(svg(attrs))).flatMap((g) => g.filters());
+    const { primitive } = filter.nodes()[0];
+    assert.equal(primitive.type, 'convolveMatrix');
+    return primitive.value;
+  };
+  const set = convolve('targetX="0" targetY="2"');
+  assert.deepEqual([set.targetX, set.targetY], [0, 2]);
+  const unset = convolve('');
+  assert.deepEqual([unset.targetX, unset.targetY, unset.kernelUnitLength], [undefined, undefined, undefined]);
+});
+
 test('usvg.Font.families: the font-family list, generic and named', () => {
   const db = new fontdb.Database();
   db.loadFontData(FONT);

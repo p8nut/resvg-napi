@@ -597,6 +597,12 @@ pub struct AltColorObject {
     pub green: f64,
     pub blue: f64,
 }
+#[doc = " Plain view of a `FxRate`."]
+#[napi(object, js_name = "FxRate", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxFxRate {
+    pub hz: f64,
+}
 #[doc = " `Act::Hold`."]
 #[napi(object, js_name = "ActHold", namespace = "fx")]
 #[derive(Clone)]
@@ -689,6 +695,11 @@ pub type FxInputUnion = Either<FxInputPlain, FxInputResult>;
 pub struct FxLink {
     pub act: FxActUnion,
     pub inputs: Vec<FxInputUnion>,
+    pub target: Option<i32>,
+    pub repeat: Option<u32>,
+    pub keep_alpha: Option<bool>,
+    pub unit: Option<(f64, f64)>,
+    pub rate: Option<FxFxRate>,
 }
 #[doc = " A grid of one-byte cells, row by row: a class of a crate read for its"]
 #[doc = " classes alone. What its members take and return, no config lists:"]
@@ -1120,6 +1131,13 @@ impl ToyCounter {
         let __v = napi_support::contained("Counter::origin", || __self.origin())
             .map_err(napi_support::coded)?;
         Ok(ToyPoint::from(__v))
+    }
+    #[doc = " Ticks taken before the first: a public field of a shared class, read"]
+    #[doc = " only."]
+    #[napi(getter, js_name = "headStart")]
+    pub fn field_head_start(&self) -> Result<u32, String> {
+        let __v = self.__ref()?;
+        Ok(u32::from(__v.head_start))
     }
     #[doc = " Drops this instance's reference now, not at garbage collection: every"]
     #[doc = " later call throws `Disposed`. The value lives on while another instance"]
@@ -3485,11 +3503,27 @@ impl AltColorObject {
         })
     }
 }
+impl From<&toy::fx::FxRate> for FxFxRate {
+    fn from(v: &toy::fx::FxRate) -> Self {
+        Self {
+            hz: f64::from(v.hz),
+        }
+    }
+}
 impl From<&toy::fx::Link<toy::Gem>> for FxLink {
     fn from(v: &toy::fx::Link<toy::Gem>) -> Self {
         Self {
             act: fx_act_to_js(&v.act.clone()),
             inputs: v.inputs.clone().iter().map(fx_input_to_js).collect(),
+            target: v.target,
+            repeat: v.repeat.map(u32::from),
+            keep_alpha: v.keep_alpha,
+            unit: v
+                .unit
+                .clone()
+                .as_ref()
+                .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1))),
+            rate: v.rate.clone().map(|x| FxFxRate::from(&x)),
         }
     }
 }
@@ -4388,7 +4422,7 @@ impl ToyCounter {
             &env,
             &this,
             "Counter",
-            &["disposed"],
+            &["headStart", "disposed"],
             &["label", "step", "direction", "limit"],
             depth,
             options,

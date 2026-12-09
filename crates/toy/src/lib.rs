@@ -103,6 +103,9 @@ impl Default for Options {
 pub struct Counter {
     options: Options,
     origin: Point,
+    /// Ticks taken before the first: a public field of a shared class, read
+    /// only.
+    pub head_start: u16,
 }
 
 impl Counter {
@@ -110,6 +113,7 @@ impl Counter {
         Arc::new(Counter {
             options: options.clone(),
             origin: Point::default(),
+            head_start: 2,
         })
     }
 
@@ -1006,18 +1010,38 @@ impl Effect {
                 b: 0.0,
             }),
             inputs: vec![fx::Input::Source],
+            target: Some(-1),
+            repeat: Some(3),
+            keep_alpha: Some(true),
+            unit: Some((0.5, 2.0)),
+            rate: Some(fx::FxRate { hz: 60.0 }),
         });
         chain.push(fx::Link {
             act: fx::Act::Tone(fx::Tone::Weights([0.25, 0.5, 0.75, 1.0])),
             inputs: vec![tint, fx::Input::Source],
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
         });
         chain.push(fx::Link {
             act: fx::Act::Hold(Gem { carats: 5 }),
             inputs: Vec::new(),
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
         });
         chain.push(fx::Link {
             act: fx::Act::Blank,
             inputs: Vec::new(),
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
         });
         Effect {
             name: name.into(),

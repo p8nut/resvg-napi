@@ -956,6 +956,35 @@ pub fn data_members(
             _ => None,
         };
         let is_ref = raw.is_some_and(|i| matches!(Shape::of(i), Shape::Ref { .. }));
+        // A tuple of mapped values is a JS array of them (`[number, number]`),
+        // each element converted as a union's payload is.
+        if let Some(Shape::Tuple(elems)) = raw.map(|i| Shape::of(unref(i)))
+            && let Some(convs) = elems
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    let x = format_ident!("x{i}");
+                    let c = js_conv(&vocab.classify(t)?, t, vocab, &quote!(#x), Site::Carried)?;
+                    Some((x, c))
+                })
+                .collect::<Option<Vec<_>>>()
+        {
+            let binds = convs.iter().map(|(x, _)| x);
+            let tys = convs.iter().map(|(_, c)| &c.ty);
+            let exprs = convs.iter().map(|(_, c)| &c.expr);
+            let opt = if is_ref {
+                quote!(#access)
+            } else {
+                quote!(#access.as_ref())
+            };
+            out.push(Member {
+                id,
+                jsty: quote!(Option<(#(#tys),*)>),
+                value: quote!(#opt.map(|(#(#binds),*)| (#(#exprs),*))),
+                stepped: false,
+            });
+            return;
+        }
         match raw
             .map(unref)
             .and_then(|i| vocab.classify(i).map(|j| (i, j)))
@@ -973,6 +1002,22 @@ pub fn data_members(
                     id,
                     jsty: quote!(Option<f64>),
                     value: access,
+                    stepped: false,
+                });
+            }
+            // Integers widen to their JS form, which cannot fail.
+            Some((_, j @ (Js::Bool | Js::I32 | Js::I16 | Js::U8 | Js::U16 | Js::U32))) => {
+                let (jsty, value) = match j {
+                    Js::Bool => (quote!(bool), access),
+                    Js::I32 => (quote!(i32), access),
+                    Js::I16 => (quote!(i32), quote!(#access.map(i32::from))),
+                    Js::U32 => (quote!(u32), access),
+                    _ => (quote!(u32), quote!(#access.map(u32::from))),
+                };
+                out.push(Member {
+                    id,
+                    jsty: quote!(Option<#jsty>),
+                    value,
                     stepped: false,
                 });
             }
@@ -1870,7 +1915,11 @@ pub fn constants(
 /// 3.7), so a prefix would reach JavaScript. Each part's constants go in a
 /// module of their own instead (`toy_consts`), where no other part's can
 /// clash with them.
-pub fn namespaced(parts: &[(&str, TokenStream)], shared: &BTreeSet<String>) -> Surfaces {
+pub fn namespaced(
+    parts: &[(&str, TokenStream)],
+    shared: &BTreeSet<String>,
+    prefixed: &BTreeSet<String>,
+) -> Surfaces {
     let mut report: Vec<String> = Vec::new();
     let parsed: Vec<(&str, syn::File)> = parts
         .iter()
@@ -1906,11 +1955,15 @@ pub fn namespaced(parts: &[(&str, TokenStream)], shared: &BTreeSet<String>) -> S
         for item in &file.items {
             // Named with this namespace's prefix already: a type keyed by the
             // module a re-exported crate is (`dep::Color` is `DepColor`,
-            // `vocab::data_ident`). It keeps its ident, and its JS name is
-            // the rest.
+            // `vocab::data_ident`), listed in `prefixed`. It keeps its ident,
+            // and its JS name is the rest. Any other name starting with the
+            // prefix (`FontData` in a `font` namespace) is the type's own.
             let prefixed = |id: &proc_macro2::Ident| {
-                id.to_string()
-                    .strip_prefix(pascal.as_str())
+                let name = id.to_string();
+                if !prefixed.contains(&name) {
+                    return None;
+                }
+                name.strip_prefix(pascal.as_str())
                     .filter(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
                     .map(|rest| (id.clone(), rest.to_string()))
             };
@@ -2561,10 +2614,22 @@ mod tests {
             ),
             (
                 "fx",
-                quote! { #[napi(object)] pub struct FxColor { pub r: f64 } },
+                quote! {
+                    #[napi(object)] pub struct FxColor { pub r: f64 }
+                    #[napi(object)] pub struct FxRate { pub hz: f64 }
+                },
             ),
         ];
-        let out = namespaced(&parts, &BTreeSet::new()).namespaced.to_string();
+        let listed = BTreeSet::from(["FxColor".to_string()]);
+        let out = namespaced(&parts, &BTreeSet::new(), &listed)
+            .namespaced
+            .to_string();
+        // Not listed: a name of its own that starts with the prefix.
+        assert!(out.contains("pub struct FxFxRate"), "{out}");
+        assert!(
+            out.contains("js_name = \"FxRate\" , namespace = \"fx\""),
+            "{out}"
+        );
         assert!(out.contains("pub struct FxColor"), "{out}");
         assert!(!out.contains("FxFxColor"), "{out}");
         assert!(

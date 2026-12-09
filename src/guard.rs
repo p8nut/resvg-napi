@@ -12,7 +12,7 @@
 //!   Refusals are logged; what stays unresolved is read back with `misses()`.
 //! - `guard.FontResolver`: usvg's `FontdbResolver` over a `fontdb.Database`,
 //!   noting every named family the database does not carry (`misses()`),
-//!   and loading each face's bytes once per database rather than once per
+//!   and reading a font file once while trees use it rather than once per
 //!   parse.
 //!
 //! `usvg.Resolvers.imageHref` and `font` take them (`Config::providers`), and
@@ -25,7 +25,7 @@ use napi_support::fs::read_regular;
 use resvg::usvg;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 /// Supplied image bytes by href, off the JS heap so a worker thread can read
 /// them.
@@ -183,34 +183,39 @@ fn under(href: &str, dir: Option<&Path>, root: Option<&Path>) -> Option<PathBuf>
     path.starts_with(&root).then_some(path)
 }
 
-/// The faces a [`Noting`] resolver loaded, by key: shared by every one over
-/// the same database, so a face's bytes are read (or copied off fontdb's
-/// in-memory source) once, not once per parse.
-type Faces = Mutex<HashMap<usvg::FontKey, usvg::FontData>>;
+/// Font file bytes.
+type Bytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
 
-/// Each live database's [`Faces`], by the address of its `Arc`. The `Weak`
-/// both says whether the database is alive and keeps its address from being
-/// reused while the entry exists; a database mutated in place moves to a new
-/// allocation (`Arc::make_mut` dissociates weak references), so a key always
-/// names the database its faces were read from. Entries go with their
-/// database: pruned on every lookup.
-static FACES: Mutex<Vec<(Weak<usvg::fontdb::Database>, Arc<Faces>)>> = Mutex::new(Vec::new());
+/// The font files a [`Noting`] resolver read, by path, held weakly: a file
+/// in use by a tree (its glyphs keep its `FontData`) is read once, whatever
+/// the database, the resolver or the face of a collection asking for it, and
+/// its bytes are freed with the last tree using them. Dead entries are
+/// pruned on every insert.
+static FILES: Mutex<Vec<(PathBuf, std::sync::Weak<dyn AsRef<[u8]> + Send + Sync>)>> =
+    Mutex::new(Vec::new());
 
-/// The faces loaded from `db`, shared with every resolver over it.
-fn faces_of(db: &Arc<usvg::fontdb::Database>) -> Arc<Faces> {
-    // Poison-tolerant: the map only caches, and a panic elsewhere must not
+/// `path`'s bytes, if a tree still holds them.
+fn file_in_use(path: &Path) -> Option<Bytes> {
+    // Poison-tolerant: the list only caches, and a panic elsewhere must not
     // take text rendering down with it.
-    let mut all = FACES.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(w, _)| w.strong_count() > 0);
-    if let Some((_, faces)) = all
+    let files = FILES.lock().unwrap_or_else(|e| e.into_inner());
+    files.iter().find(|(p, _)| p == path)?.1.upgrade()
+}
+
+/// `data`, read from `path`, as the bytes every later load shares, unless a
+/// concurrent load got there first: then its bytes.
+fn share_file(path: &Path, data: Bytes) -> Bytes {
+    let mut files = FILES.lock().unwrap_or_else(|e| e.into_inner());
+    files.retain(|(_, w)| w.strong_count() > 0);
+    if let Some(live) = files
         .iter()
-        .find(|(w, _)| std::ptr::eq(w.as_ptr(), Arc::as_ptr(db)))
+        .find(|(p, _)| p == path)
+        .and_then(|(_, w)| w.upgrade())
     {
-        return faces.clone();
+        return live;
     }
-    let faces = Arc::new(Faces::default());
-    all.push((Arc::downgrade(db), faces.clone()));
-    faces
+    files.push((path.to_owned(), Arc::downgrade(&data)));
+    data
 }
 
 /// usvg's `FontdbResolver` over `db`, noting every named family the database
@@ -220,7 +225,6 @@ fn faces_of(db: &Arc<usvg::fontdb::Database>) -> Arc<Faces> {
 pub(crate) struct Noting {
     db: Arc<usvg::fontdb::Database>,
     select: usvg::FontdbResolver,
-    faces: Arc<Faces>,
     misses: Misses,
 }
 
@@ -229,7 +233,6 @@ impl Noting {
         let for_select = db.clone();
         Self {
             select: usvg::FontdbResolver::new(move || for_select),
-            faces: faces_of(&db),
             db,
             misses,
         }
@@ -267,14 +270,23 @@ impl usvg::FontResolver for Noting {
 
     fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
         // The keys are `FontdbResolver`'s, an index into the database's
-        // faces: the same for every resolver over the same database.
-        let mut faces = self.faces.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(data) = faces.get(&key) {
-            return Some(data.clone());
+        // faces. A face in memory is shared as it is; a file is read
+        // outside the lock (a race reads it twice, one copy kept).
+        let face = self.db.faces().nth(usize::try_from(key.0).ok()?)?;
+        let usvg::fontdb::Source::File(path) = &face.source else {
+            return self.select.load(key);
+        };
+        if let Some(data) = file_in_use(path) {
+            return Some(usvg::FontData {
+                data,
+                index: face.index,
+            });
         }
-        let data = self.select.load(key)?;
-        faces.insert(key, data.clone());
-        Some(data)
+        let read = self.select.load(key)?;
+        Some(usvg::FontData {
+            data: share_file(path, read.data),
+            index: read.index,
+        })
     }
 }
 
@@ -375,9 +387,9 @@ impl GuardImageHrefResolver {
 /// `usvg.Resolvers.font`. Text in such a family is drawn with a fallback
 /// face, or not at all.
 ///
-/// Every resolver over the same database shares the faces it loaded: a face
-/// used by several parses is read once, and its bytes are dropped with the
-/// database.
+/// Every resolver shares the font files it read: a file used by several
+/// parses, or several faces of one collection, is read once while a tree
+/// uses it, and its bytes are freed with the last tree using them.
 ///
 /// `misses()` lists the missing families. Use one instance per parse: an
 /// instance used for several lists the misses of them all.
@@ -389,7 +401,8 @@ pub struct GuardFontResolver {
 #[napi(namespace = "guard")]
 impl GuardFontResolver {
     /// Over `db`, shared rather than copied; left out, an empty database,
-    /// with which text renders nothing.
+    /// with which text renders nothing. The resolver keeps the database as it
+    /// is now: a font loaded into `db` later (copy on write) is not seen.
     #[napi(constructor)]
     pub fn new(db: Option<&crate::FontdbDatabase>) -> std::result::Result<Self, Error<String>> {
         let db = match db {
@@ -432,5 +445,26 @@ impl GuardFontResolver {
         &self,
     ) -> std::result::Result<Arc<dyn usvg::FontResolver>, Error<String>> {
         Ok(self.inner.get("FontResolver")?.0.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_shared_while_used_and_freed_after() {
+        let path = Path::new("/fonts/a-file-is-shared.ttc");
+        assert!(file_in_use(path).is_none());
+        let first: Bytes = Arc::new(vec![1u8, 2, 3]);
+        let kept = share_file(path, first.clone());
+        assert!(Arc::ptr_eq(&kept, &first));
+        // A racing second read gets the first copy.
+        let again = share_file(path, Arc::new(vec![1u8, 2, 3]));
+        assert!(Arc::ptr_eq(&again, &first));
+        assert!(Arc::ptr_eq(&file_in_use(path).expect("in use"), &first));
+        drop((first, kept, again));
+        // No tree holds it: the cache does not keep it alive.
+        assert!(file_in_use(path).is_none());
     }
 }

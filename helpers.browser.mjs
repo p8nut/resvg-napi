@@ -37,6 +37,15 @@ const messageOf = (e) => (typeof e === 'object' && e !== null && 'message' in e 
 /** gzip magic: what usvg would try to inflate, with no size limit. */
 const gzipped = (data) => typeof data !== 'string' && data[0] === 0x1f && data[1] === 0x8b;
 const isSource = (v) => typeof v === 'string' || v instanceof Uint8Array;
+/**
+ * Throws on a `fontdb` key, the option resvg 0.51 removed: napi ignores an
+ * unknown key, so the parse would silently use other fonts.
+ */
+function refuseFontdb(options) {
+    if ('fontdb' in options) {
+        throw new TypeError('fontdb: removed with resvg 0.51; pass `fonts` (a fontdb.Database) instead');
+    }
+}
 /** Keys the helpers read themselves; everything else is `usvg.Options`. */
 function usvgOptions({ fonts, images, resourcesRoot, signal, imageHrefResolver, fontResolver, width, height, scale, background, crop, maxPixels, ...options }) {
     return options;
@@ -303,6 +312,7 @@ function ensureIds(svg) {
  */
 export function guardedParse(binding, options = {}) {
     const { usvg, guard } = binding;
+    refuseFontdb(options);
     const { images, resourcesRoot, fonts, ...parseOptions } = options;
     return (svg) => usvg.Tree.fromStr(svg, parseOptions, {
         imageHref: new guard.ImageHrefResolver({ images, resourcesRoot }),
@@ -483,7 +493,7 @@ function build(binding) {
      * reference to the faces, so the database goes with the resolvers.
      */
     function prepare(options, fonts, ownsFonts) {
-        const owned = ownsFonts ? [fonts] : [];
+        const owned = ownsFonts && fonts ? [fonts] : [];
         try {
             const images = options.imageHrefResolver
                 ?? new guard.ImageHrefResolver({ images: options.images, resourcesRoot: options.resourcesRoot });
@@ -511,13 +521,17 @@ function build(binding) {
         pendingFonts: families instanceof guard.FontResolver ? families.misses() : [],
     });
     /** The fonts a parse asked for. */
-    const given = (options) => options.fonts;
+    function given(options) {
+        refuseFontdb(options);
+        return options.fonts;
+    }
     function parse(svg, options) {
         options ??= {};
         check(svg);
         const asked = given(options);
-        const fonts = asked == null ? systemFonts() : database(asked);
-        const p = prepare(options, fonts, asked != null && fonts !== asked);
+        // A resolver of the caller's own has its database: no fonts scanned.
+        const fonts = options.fontResolver ? null : asked == null ? systemFonts() : database(asked);
+        const p = prepare(options, fonts, asked != null && fonts !== null && fonts !== asked);
         try {
             const tree = typeof svg === 'string' ? usvg.Tree.fromStr(svg, p.opts, p.resolvers)
                 : usvg.Tree.fromData(svg, p.opts, p.resolvers);
@@ -535,8 +549,9 @@ function build(binding) {
         const { signal } = options;
         check(svg);
         const asked = given(options);
-        const fonts = asked == null ? await systemFontsAsync(signal) : database(asked);
-        const p = prepare(options, fonts, asked != null && fonts !== asked);
+        const fonts = options.fontResolver ? null
+            : asked == null ? await systemFontsAsync(signal) : database(asked);
+        const p = prepare(options, fonts, asked != null && fonts !== null && fonts !== asked);
         try {
             const tree = await (typeof svg === 'string'
                 ? usvg.Tree.fromStrAsync(svg, p.opts, p.resolvers, signal)

@@ -297,7 +297,7 @@ hooks:
   (below) fails the build, and so does a twin over a trait that is not
   `Send + Sync`. The toy's `toy.Lookup.speller`, a `&dyn Speller`, takes a
   `hand.Quiet` (listed), a `toy.Upper` or a `toy.Dictionary` (derived).
-  Why not `take()` or a leak: [ADR 0002, Q36](docs/adr/0002-api-details.md).
+  Why not `take()` or a leak: [ADR 0002, Q40](docs/adr/0002-api-details.md).
 - **Converters** (`Config::converters`): "a field of type `T` takes the JS
   type `J`, converted by the template function `f`". For a type the generator
   cannot read, such as xmlwriter's `Indent`, a payload enum of a crate it does not
@@ -340,7 +340,7 @@ reads it beside the generated file so its classes get `[Symbol.dispose]` and
   `image_map`).
 
 A provider makes a fresh usvg resolver per parse (the font resolver one
-`Arc<dyn FontResolver>`, lent to each parse: ADR 0002, Q36), sharing the
+`Arc<dyn FontResolver>`, lent to each parse: ADR 0002, Q40), sharing the
 instance's images and misses (`Arc`s): an async twin moves it to the worker, and what
 the worker notes is read on the main thread after the promise settles. One
 instance per parse is the rule; one reused, even concurrently, lists the
@@ -468,7 +468,7 @@ Q34):
   call and moved into `move || v` (`new toy.Dictionary(words)` for
   `Dictionary::new(load: impl FnOnce() -> W)`, `W: Into<Arc<Words>>`).
   Laziness is lost: JS built the value already, and a copy-on-write value
-  is a snapshot (ADR 0002, Q37).
+  is a snapshot (ADR 0002, Q41).
 - **Conversions** come from Rust's traits, one direction each and with
   nothing reported when the other is missing (Q34): `FromStr` gives a static
   `fromStr(s)` that throws, `Display` gives `toString()`. A class whose fields

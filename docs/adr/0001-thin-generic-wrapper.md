@@ -44,7 +44,7 @@ generator could one day bind another crate.
     getter by getter;
   - a `Send + Sync` callback, such as usvg's image and font resolvers (since
     usvg 0.51, the font resolver is a `dyn FontResolver` trait object, which
-    a mirrored `usvg.FontdbResolver` can also provide: ADR 0002 Q26, Q36).
+    a mirrored `usvg.FontdbResolver` can also provide: ADR 0002 Q26, Q40).
   
   That Rust lives in a separate module that is clearly resvg-specific. It is
   never part of the generic code.

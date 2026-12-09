@@ -4,7 +4,8 @@
 - Implemented by the plan in [`docs/migration-0.10.md`](../migration-0.10.md).
 
 These are the questions ADR 0001 left open once the generator was read. Each
-numbered item matches the decision log (Q21–Q35). Q36 and Q37, and the
+numbered item matches the decision log (Q21–Q35; Q36–Q39 are in
+[`docs/migration-0.10.md`](../migration-0.10.md)). Q40 and Q41, and the
 amendments marked "As built (0.51)", came with the port to resvg 0.51
 (0.16).
 
@@ -114,7 +115,7 @@ As built (0.51):
 - **A provider can be a mirrored class.** A listed class held behind a
   read-only `Arc` whose type implements the field's trait (`impl
   FontResolver for FontdbResolver`) provides it with no config entry, its
-  `Arc` shared as an `Arc<dyn FontResolver>` (Q36). A class held by value
+  `Arc` shared as an `Arc<dyn FontResolver>` (Q40). A class held by value
   provides a field of its type the same way (`defaultSize` takes a
   `tiny_skia.Size`).
 - **Several providers make a union field.** `resolvers.font` takes a
@@ -151,7 +152,7 @@ As built (0.51):
   same effect. The README says so.
 - A resolver shares the database it is made with (its `Arc`), and keeps it as
   it was then: a font loaded into the database later copies it first (copy
-  on write), and the resolver does not see it (Q37).
+  on write), and the resolver does not see it (Q41).
 - `guard.FontResolver(db)` shares the font files it loads through a cache
   keyed by path that holds them weakly: a file in use by a tree is read once,
   whatever the database, the resolver or the face asking for it, and its
@@ -241,7 +242,7 @@ binding is passed in: `createHelpers(binding)`. A `browser` condition in
 generated from `FromStr`. svgtypes is already a direct dependency. The
 helpers parse `background` with it.
 
-## Trait-object option fields (Q36)
+## Trait-object option fields (Q40)
 
 usvg 0.51's `Resolvers::font` is a `&'a dyn FontResolver`. An option object
 holding a borrowed trait object cannot become its upstream struct the usual
@@ -266,7 +267,7 @@ leak and no `unsafe`, and the provider stays usable: what the parse noted is
 read on the main thread once it settled. A struct with both a trait-object
 field and a list field fails the build: the two need different lifetimes.
 
-## Closure arguments (Q37)
+## Closure arguments (Q41)
 
 usvg 0.51's `FontdbResolver::new(load: impl FnOnce() -> D)`, with `D:
 Into<Arc<Database>>`, loads the database lazily, when text first needs a

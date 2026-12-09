@@ -296,6 +296,69 @@ fn callbacks(sig: &syn::Signature) -> BTreeMap<String, (Vec<Type>, String)> {
     out
 }
 
+/// What JS passes for a zero-input `impl FnOnce() -> R` argument (`+ Send`,
+/// `'static` and the like aside): `R`, or `X` when `R` is a type parameter
+/// of `sig` bounded `Into<X>`, inline or in the `where` clause. The closure
+/// then returns that value. Not a callback ([`callbacks`]): that is a named
+/// type parameter, and JS passes nothing for it.
+fn thunk(sig: &syn::Signature, ty: &Type) -> Option<Type> {
+    let Type::ImplTrait(it) = ty else {
+        return None;
+    };
+    let r = it.bounds.iter().find_map(|b| {
+        let syn::TypeParamBound::Trait(t) = b else {
+            return None;
+        };
+        let last = t.path.segments.last()?;
+        let syn::PathArguments::Parenthesized(f) = &last.arguments else {
+            return None;
+        };
+        if last.ident != "FnOnce" || !f.inputs.is_empty() {
+            return None;
+        }
+        match &f.output {
+            ReturnType::Type(_, r) => Some((**r).clone()),
+            ReturnType::Default => None,
+        }
+    })?;
+    let param = match segs(&r).as_deref() {
+        Some([p]) if sig.generics.type_params().any(|t| t.ident == p) => p.clone(),
+        _ => return Some(r),
+    };
+    // `Into<X>`: the one type argument of the bound's last segment.
+    let into = |b: &syn::TypeParamBound| {
+        let syn::TypeParamBound::Trait(t) = b else {
+            return None;
+        };
+        let last = t.path.segments.last()?;
+        let syn::PathArguments::AngleBracketed(a) = &last.arguments else {
+            return None;
+        };
+        match (last.ident == "Into", a.args.first(), a.args.len()) {
+            (true, Some(syn::GenericArgument::Type(x)), 1) => Some(x.clone()),
+            _ => None,
+        }
+    };
+    let inline = sig
+        .generics
+        .type_params()
+        .filter(|t| t.ident == param)
+        .flat_map(|t| &t.bounds);
+    let clause = sig
+        .generics
+        .where_clause
+        .iter()
+        .flat_map(|w| &w.predicates)
+        .filter_map(|p| match p {
+            syn::WherePredicate::Type(t) if key(&t.bounded_ty).as_deref() == Some(&param) => {
+                Some(&t.bounds)
+            }
+            _ => None,
+        })
+        .flatten();
+    inline.chain(clause).find_map(into)
+}
+
 /// The closure a callback gets, copying out each input it is handed (bytes,
 /// a string, a number), and the type it returns: the value, or a tuple of
 /// them. `None` when an input has no owned copy here.
@@ -359,6 +422,22 @@ fn trait_impl<'f>(files: &'f [syn::File], ty: &str, tr: &str) -> Option<&'f syn:
         }
         _ => None,
     })
+}
+
+/// The traits `ty` implements (`impl <Trait> for <ty>`), by last segment, as
+/// [`trait_impl`] matches them.
+fn trait_impls<'f>(files: &'f [syn::File], ty: &'f str) -> impl Iterator<Item = String> + 'f {
+    files
+        .iter()
+        .flat_map(|f| &f.items)
+        .filter_map(move |i| match i {
+            Item::Impl(imp) if self_ident(imp).is_some_and(|id| id == ty) => imp
+                .trait_
+                .as_ref()
+                .and_then(|(p, _)| p.segments.last())
+                .map(|s| s.ident.to_string()),
+            _ => None,
+        })
 }
 
 fn holding(files: &[syn::File], name: &str) -> Holding {
@@ -539,6 +618,23 @@ impl<'a> Classes<'a> {
             .iter()
             .filter(|c| matches!(c.holding, Holding::Shared | Holding::SharedCow))
             .map(|c| (c.name.as_str(), self.sources[c.source].root))
+    }
+
+    /// The classes held behind an `Arc`, read-only (`Shared`), by upstream
+    /// name, each with the root of its source and the traits its type
+    /// implements: what `Vocab::dyn_providers` starts from.
+    pub fn shared_impls(&self) -> impl Iterator<Item = (&str, &str, Vec<String>)> {
+        self.classes
+            .iter()
+            .filter(|c| c.holding == Holding::Shared)
+            .map(|c| {
+                let files = self.sources[c.source].files;
+                (
+                    c.name.as_str(),
+                    self.sources[c.source].root,
+                    trait_impls(files, &c.name).collect(),
+                )
+            })
     }
 
     /// The classes not held by value whose upstream type is `Clone`, by
@@ -722,6 +818,27 @@ impl<'a> Classes<'a> {
         (class.holding == Holding::Value && !class.plain.is_empty()).then_some((c, mutable))
     }
 
+    /// The class `C` of an argument `Arc<C>` taken by value (`r` none),
+    /// when `C` is held behind an `Arc` (`Shared`, `SharedCow`): the
+    /// instance's `Arc` is what the call takes, shared.
+    pub(crate) fn arc_class(
+        &self,
+        ctx: usize,
+        this: Option<usize>,
+        r: Option<bool>,
+        ty: &Type,
+    ) -> Option<usize> {
+        let Shape::Arc(held) = Shape::of(ty) else {
+            return None;
+        };
+        let c = self.class_of(ctx, this, held).filter(|_| r.is_none())?;
+        matches!(
+            self.classes[c].holding,
+            Holding::Shared | Holding::SharedCow
+        )
+        .then_some(c)
+    }
+
     /// One argument, or why it has no JS form.
     fn arg(
         &self,
@@ -785,6 +902,16 @@ impl<'a> Classes<'a> {
                 lend,
             ));
         }
+        // `Arc<C>` by value, `C` a class behind an `Arc`: its `Arc`, shared.
+        if let Some(c) = self.arc_class(ctx, this, r, inner) {
+            let id = self.ident(c);
+            let tmp = format_ident!("__{pat}");
+            return Some((
+                quote!(#pat: &#id),
+                Some(quote!(let #tmp = #pat.__ref()?.clone();)),
+                quote!(#tmp),
+            ));
+        }
         if let Some(c) = self.class_of(ctx, this, inner) {
             let id = self.ident(c);
             use Holding::*;
@@ -845,6 +972,14 @@ impl<'a> Classes<'a> {
                     let #own = #pat.unwrap_or_default();
                     let #lists = #own.lists()?;
                     let #tmp = #own.to_upstream(&#lists)?;
+                }
+            } else if crate::option::has_dyn_borrows(self.sources[s].files, last) {
+                // One borrowing trait objects: built apart from their
+                // owners, then lent them for the call.
+                let (own, owners) = (format_ident!("__{pat}_o"), format_ident!("__{pat}_w"));
+                quote! {
+                    let (#own, #owners) = #pat.unwrap_or_default().parts()?;
+                    let #tmp = #owners.attach(#own);
                 }
             } else {
                 quote! {
@@ -1363,6 +1498,20 @@ impl<'a> Classes<'a> {
             let syn::Pat::Ident(p) = &*t.pat else {
                 return skip(Reason::Arg, Some(t.ty.clone()));
             };
+            // A zero-input `impl FnOnce() -> R`: JS passes the value the
+            // closure returns, converted before the call and moved in.
+            if let Some(x) = thunk(sig, &t.ty) {
+                let made = self.arg(ctx, this, &p.ident, &x, &bounds, vocab);
+                let Some((param, pre, fwd)) = made.filter(|_| deref(&x).0.is_none()) else {
+                    return skip(Reason::Arg, Some(t.ty.clone()));
+                };
+                let v = format_ident!("__{}_v", p.ident);
+                a.params.push(param);
+                a.pre.extend(pre);
+                a.pre.push(quote!(let #v = #fwd;));
+                a.fwd.push(quote!(move || #v));
+                continue;
+            }
             // A callback whose result the function returns (`with_data(id,
             // |data, index| ..)`): no JS argument; the closure copies out what
             // it is handed, and that is what JS gets back.
@@ -2122,5 +2271,96 @@ mod tests {
                 .unwrap();
             assert_eq!(holding(&files, &name), want, "{src}");
         }
+    }
+
+    /// What JS passes for a zero-input `impl FnOnce() -> R` argument: `R`,
+    /// or `X` for `R` a type parameter bounded `Into<X>`. Anything else is
+    /// no such argument.
+    #[test]
+    fn a_zero_input_closure_takes_its_value() {
+        let at = |sig: &str| {
+            let sig: syn::Signature = syn::parse_str(sig).unwrap();
+            let Some(FnArg::Typed(t)) = sig.inputs.last() else {
+                unreachable!()
+            };
+            thunk(&sig, &t.ty).map(|x| crate::shape::ty_str(&x))
+        };
+        for (sig, want) in [
+            ("fn f(p: impl FnOnce() -> String)", Some("String")),
+            (
+                "fn f(p: impl FnOnce() -> String + Send + 'static)",
+                Some("String"),
+            ),
+            (
+                "fn f<W: Into<Arc<Words>>>(p: impl FnOnce() -> W + Send)",
+                Some("Arc<Words>"),
+            ),
+            (
+                "fn f<W>(p: impl FnOnce() -> W) where W: Into<Arc<Words>>",
+                Some("Arc<Words>"),
+            ),
+            // A type parameter JS has nothing for.
+            ("fn f<W: Clone>(p: impl FnOnce() -> W)", None),
+            // An input, another closure trait, no result: not one.
+            ("fn f(p: impl FnOnce(u32) -> String)", None),
+            ("fn f(p: impl Fn() -> String)", None),
+            ("fn f(p: impl FnOnce())", None),
+            // A callback (`callbacks`) is a named parameter, not this.
+            ("fn f<P: FnOnce() -> T, T>(p: P)", None),
+        ] {
+            assert_eq!(at(sig).as_deref(), want, "{sig}");
+        }
+    }
+
+    /// An argument `Arc<C>` by value is the instance's `Arc`, shared, for a
+    /// class held behind one; a class held otherwise has no `Arc` to share.
+    #[test]
+    fn an_arc_argument_shares_the_instance() {
+        let files = file(
+            "pub struct Scene; impl Scene { pub fn width(&self) -> u32 { 0 } }
+             #[derive(Clone, Copy)] pub struct Dot;",
+        );
+        let modules = BTreeMap::new();
+        let classes = Classes::new(
+            vec![Source {
+                root: "toy",
+                files: &files,
+                modules: &modules,
+            }],
+            Config {
+                classes: &[("toy", "Scene"), ("toy", "Dot")],
+                ..Config::EMPTY
+            },
+        );
+        let vocab = Vocab::default();
+        let pat = format_ident!("scene");
+        let arg = |ty: &str| {
+            let ty: Type = syn::parse_str(ty).unwrap();
+            classes
+                .arg(0, None, &pat, &ty, &BTreeMap::new(), &vocab)
+                .map(|(p, pre, f)| (p.to_string(), pre.map(|t| t.to_string()), f.to_string()))
+        };
+        assert_eq!(
+            arg("Arc<Scene>"),
+            Some((
+                quote!(scene: &Scene).to_string(),
+                Some(quote!(let __scene = scene.__ref()?.clone();).to_string()),
+                quote!(__scene).to_string(),
+            ))
+        );
+        assert_eq!(arg("Arc<Dot>"), None);
+        assert_eq!(arg("&Arc<Scene>"), None);
+    }
+
+    /// The traits a type implements, by last segment: what makes a shared
+    /// class a provider of a `&dyn Trait` option field.
+    #[test]
+    fn a_type_s_trait_impls_are_read_by_name() {
+        let files = file(
+            "pub struct Upper; impl toy::Speller for Upper {} impl Speller for Other {}
+             impl Upper { pub fn new() -> Self { Upper } } impl Clone for Upper {}",
+        );
+        let got: Vec<String> = trait_impls(&files, "Upper").collect();
+        assert_eq!(got, ["Speller", "Clone"]);
     }
 }

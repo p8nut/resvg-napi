@@ -741,6 +741,17 @@ fn vocabulary(
             vocab.shared.insert(name.to_string());
         }
     }
+    for (name, root, traits) in classes.shared_impls() {
+        if !found.defined_elsewhere(name, root) {
+            for t in traits {
+                vocab
+                    .dyn_providers
+                    .entry(t)
+                    .or_default()
+                    .push(name.to_string());
+            }
+        }
+    }
     // The classes a borrowed member hands out (a tree in an image, say), under
     // the same rule: a copy, or, for a projected one reached from a
     // projection, the value borrowed in place.

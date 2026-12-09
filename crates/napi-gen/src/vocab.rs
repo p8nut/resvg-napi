@@ -713,6 +713,11 @@ pub struct Vocab {
     /// Those of them that hold a projection (`Holding::Projected`): a member
     /// reached from a projection borrows one rather than copying it.
     pub projected: BTreeSet<String>,
+    /// The classes held behind an `Arc`, read-only (`Holding::Shared`), by
+    /// each trait their upstream type implements (`impl Trait for X`), under
+    /// the same naming rule: an option field `&'a dyn Trait` is supplied by
+    /// an instance of any of them, its `Arc` shared as an `Arc<dyn Trait>`.
+    pub dyn_providers: BTreeMap<String, Vec<String>>,
     /// The build script's config: what [`Vocab::classify`] reads of it
     /// (`Config::iterated`, `Config::tag4_types`), and what the phases taking
     /// a `Vocab` read of it.

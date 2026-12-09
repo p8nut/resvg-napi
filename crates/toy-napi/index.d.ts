@@ -27,6 +27,9 @@ export declare namespace dep {
 }
 
 export declare namespace hand {
+  export interface Quiet {
+    [Symbol.dispose](): void
+  }
   export interface Shout {
     [Symbol.dispose](): void
   }
@@ -43,6 +46,9 @@ export declare namespace toy {
     [Symbol.dispose](): void
   }
   export interface Counter {
+    [Symbol.dispose](): void
+  }
+  export interface Dictionary {
     [Symbol.dispose](): void
   }
   export interface Dot {
@@ -75,7 +81,13 @@ export declare namespace toy {
   export interface Tally {
     [Symbol.dispose](): void
   }
+  export interface Upper {
+    [Symbol.dispose](): void
+  }
   export interface Vec2 {
+    [Symbol.dispose](): void
+  }
+  export interface Words {
     [Symbol.dispose](): void
   }
 }
@@ -307,6 +319,22 @@ export declare namespace dep {
 
 export declare namespace hand {
   /**
+   * Writes every word in lower case: a provider of `toy.Lookup.speller`
+   * beside the toy's own spellers, which are derived.
+   */
+  export class Quiet {
+    constructor()
+    /**
+     * Every later call throws `Disposed`, and so does passing it to a
+     * lookup. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
    * Writes a report's finished line in capitals: the provider for
    * `toy.ReportOptions.finish`.
    */
@@ -468,6 +496,38 @@ export declare namespace toy {
     direction(): toy.Direction
     limit(): number
     origin(): toy.Point
+    /**
+     * Drops this instance's reference now, not at garbage collection: every
+     * later call throws `Disposed`. The value lives on while another instance
+     * holds it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
+   * Respells the words it knows, loaded the first time it spells: a speller
+   * over data loaded lazily, shared behind an `Arc`.
+   *
+   * A shared, read-only `toy::Dictionary`.
+   */
+  export class Dictionary {
+    /** Loads its words with `load`, once, the first time it spells. */
+    constructor(load: toy.Words)
+    /** Over words loaded already, shared rather than copied. */
+    static of(words: toy.Words): toy.Dictionary
+    /**
+     * `of` on a worker thread. The arguments are read now, the call runs
+     * off the main thread, and the promise resolves with its result or rejects
+     * as `of` throws. `signal` drops the call while it is still queued.
+     */
+    static ofAsync(words: toy.Words, signal?: AbortSignal | undefined | null): Promise<toy.Dictionary>
+    /** Whether its words are loaded. */
+    loaded(): boolean
     /**
      * Drops this instance's reference now, not at garbage collection: every
      * later call throws `Disposed`. The value lives on while another instance
@@ -770,6 +830,33 @@ export declare namespace toy {
     get [globalThis.Symbol.toStringTag](): string
   }
   /**
+   * Writes every word in capitals, after a prefix: a speller shared behind
+   * an `Arc`.
+   *
+   * A shared, read-only `toy::Upper`.
+   */
+  export class Upper {
+    constructor()
+    /**
+     * The prefix made only once it is needed: a zero-input closure, which
+     * JS hands its result instead.
+     */
+    static prefixed(prefix: string): toy.Upper
+    prefix(): string
+    /**
+     * Drops this instance's reference now, not at garbage collection: every
+     * later call throws `Disposed`. The value lives on while another instance
+     * holds it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
    * A vector in the plane: plain data, `Copy`, parsed from `"x,y"` and
    * printed back the same way.
    *
@@ -812,6 +899,32 @@ export declare namespace toy {
      * Ends this instance: every later call throws `Disposed`. It holds a copy,
      * so nothing is freed: this is for uniformity.
      * Throws `Leased` while an async call is using it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
+   * The words a [`Dictionary`] respells, as `from=to` pairs.
+   *
+   * A shared, read-only `toy::Words`.
+   */
+  export class Words {
+    /**
+     * The `from=to` pairs of `text`, separated by spaces: anything else is
+     * skipped.
+     */
+    constructor(text: string)
+    len(): number
+    isEmpty(): boolean
+    /**
+     * Drops this instance's reference now, not at garbage collection: every
+     * later call throws `Disposed`. The value lives on while another instance
+     * holds it.
      * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
      * Harmless twice.
      */
@@ -938,6 +1051,28 @@ export declare namespace toy {
     type: 'text'
     value: string
   }
+  /**
+   * How [`respell`] goes: an option struct borrowing a trait object, as a
+   * resolver is borrowed for one parse.
+   *
+   * Every field is optional: one left out keeps the `Default` value.
+   */
+  export interface Lookup {
+    /**
+     * The speller each word goes through.
+     *
+     * Default: keeps every word
+     *
+     * A `hand.Quiet`, `toy.Upper` or `toy.Dictionary`, shared with the lookup.
+     */
+    speller?: hand.Quiet | toy.Upper | toy.Dictionary
+    /**
+     * Words shorter than this are kept.
+     *
+     * Default: 0
+     */
+    minLen?: number
+  }
   /** How many layers a scene may hold: `toy::MAX_LAYERS`. */
   export const MAX_LAYERS: number
   /** The library's name: a string constant, `toy.NAME`. `alt.NAME` is another. */
@@ -1061,6 +1196,14 @@ export declare namespace toy {
      */
     finish?: hand.Shout
   }
+  /** `text`, each word respelled by `lookup`'s speller. */
+  export function respell(text: string, lookup?: toy.Lookup | undefined | null): string
+  /**
+   * `respell` on a worker thread. The arguments are read now, the call runs
+   * off the main thread, and the promise resolves with its result or rejects
+   * as `respell` throws. `signal` drops the call while it is still queued.
+   */
+  export function respellAsync(text: string, lookup?: toy.Lookup | undefined | null, signal?: AbortSignal | undefined | null): Promise<string>
   /** A number constant: `toy.SCALE`. */
   export const SCALE: number
   /** Any variant of `Shade`. */

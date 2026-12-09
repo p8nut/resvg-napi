@@ -46,10 +46,10 @@ test('util.inspect prints the cheap methods under the class name', () => {
 test('the namespace mirrors the crate: Rust names, a prefix JS never sees', () => {
   const ns = toy.toy;
   assert.deepEqual(Object.keys(ns).sort(), [
-    'Album', 'Canvas', 'Color', 'Counter', 'Direction', 'Dot', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
-    'OriginInline', 'OriginPinned', 'PaintErrorCode', 'ParseErrorCode', 'SCALE', 'STRICT', 'Scene', 'Stamp', 'Tally', 'Vec2', 'boom', 'boomAsync', 'copies', 'count', 'countAsync', 'paint',
+    'Album', 'Canvas', 'Color', 'Counter', 'Dictionary', 'Direction', 'Dot', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
+    'OriginInline', 'OriginPinned', 'PaintErrorCode', 'ParseErrorCode', 'SCALE', 'STRICT', 'Scene', 'Stamp', 'Tally', 'Upper', 'Vec2', 'Words', 'boom', 'boomAsync', 'copies', 'count', 'countAsync', 'paint',
     'paintAsync',
-    'report', 'share', 'shared',
+    'report', 'respell', 'respellAsync', 'share', 'shared',
     'spin', 'spinAsync', 'visit',
   ]);
   assert.deepEqual(Object.keys(toy.alt).sort(), ['Color', 'NAME']);
@@ -1015,4 +1015,70 @@ test('the value types a listed class reaches are classes, to a fixpoint', () => 
   assert.equal(grid.cells, undefined);
   assert.equal(grid.stamp, undefined);
   assert.ok(!('Token' in dep));
+});
+
+// `Lookup::speller` is a `&dyn Speller`: `toy.Lookup` takes any of its
+// providers (the hand-written `hand.Quiet`, `toy.Upper` and `toy.Dictionary`,
+// derived), each lending the call an `Arc<dyn Speller>`, kept apart from the
+// upstream value and attached for the call, sync or on a worker thread.
+test('an option field borrowing a trait object takes any of its providers', async () => {
+  const { Upper, Words, Dictionary, respell, respellAsync } = toy.toy;
+  const quiet = new toy.hand.Quiet();
+  const upper = Upper.prefixed('+');
+  const dict = new Dictionary(new Words('cat=chat dog=chien'));
+  assert.equal(respell('a Cat dog'), 'a Cat dog', 'left out, every word is kept');
+  assert.equal(respell('a Cat dog', { speller: quiet }), 'a cat dog');
+  assert.equal(respell('a Cat dog', { speller: upper, minLen: 2 }), 'a +CAT +DOG');
+  assert.equal(respell('a cat dog', { speller: dict }), 'a chat chien');
+  assert.equal(await respellAsync('a Cat', { speller: quiet }), 'a cat');
+  assert.equal(await respellAsync('a cat', { speller: upper }), '+A +CAT');
+  assert.equal(await respellAsync('a cat', { speller: dict }), 'a chat');
+  assert.equal(await respellAsync('a cat', undefined), 'a cat');
+  // None of the three: refused, sync and async alike.
+  assert.throws(() => respell('a', { speller: new Words('') }), { code: 'InvalidArg' });
+  assert.throws(() => respellAsync('a', { speller: {} }), { code: 'InvalidArg' });
+  // A disposed provider throws, as a disposed argument does.
+  quiet.dispose();
+  throwsCoded(() => respell('a', { speller: quiet }), 'Disposed', /Quiet/);
+  upper.dispose();
+  throwsCoded(() => respellAsync('a', { speller: upper }), 'Disposed', /Upper/);
+});
+
+// `Dictionary::new(load: impl FnOnce() -> W)`, `W: Into<Arc<Words>>`: JS
+// hands over the `Words` the closure would return, moved in; `Upper::prefixed`
+// takes a `String` closure's string. `Dictionary::of` takes an `Arc<Words>` by
+// value: the instance's `Arc`, shared.
+test('a zero-input closure argument takes its value, an Arc argument its instance', async () => {
+  const { Upper, Words, Dictionary, respell } = toy.toy;
+  assert.equal(Upper.prefixed('x-').prefix(), 'x-');
+  const words = new Words('a=b');
+  const lazy = new Dictionary(words);
+  assert.equal(lazy.loaded(), false, 'loaded when it first spells');
+  respell('a', { speller: lazy });
+  assert.equal(lazy.loaded(), true);
+  const of = Dictionary.of(words);
+  assert.equal(of.loaded(), true);
+  // Shared, not copied: the dictionaries keep the words this handle drops.
+  words.dispose();
+  assert.equal(respell('a', { speller: of }), 'b');
+  const later = await Dictionary.ofAsync(new Words('x=y'));
+  assert.equal(respell('x', { speller: later }), 'y');
+  throwsCoded(() => Dictionary.of(words), 'Disposed', /Words/);
+});
+
+// Every field of an options object is optional, so a signal passed one place
+// early would read as an empty one: the twin refuses it instead.
+test('an async twin refuses an AbortSignal where its options object goes', () => {
+  const ac = new AbortController();
+  assert.throws(() => toy.toy.respellAsync('a', ac.signal), (e) => {
+    assert.ok(e instanceof TypeError);
+    assert.equal(e.code, 'InvalidArg');
+    assert.equal(
+      e.message,
+      'toy.respellAsync: the signal goes last; pass the options object (or undefined) first',
+    );
+    return true;
+  });
+  // A plain object, or one that only looks like a signal, is an options object.
+  assert.doesNotThrow(() => toy.toy.respellAsync('a', { aborted: false }));
 });

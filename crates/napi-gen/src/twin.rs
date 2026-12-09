@@ -4,8 +4,11 @@
 //! thread and returns a promise (`napi_support::spawn`).
 //!
 //! What crosses to the worker is owned and `Send`: bytes and strings are
-//! copied, an option object becomes its upstream struct, a class behind an
-//! `Arc` or a projection is cloned, a `Copy` class copied. A class held by
+//! copied, an option object becomes its upstream struct (or its `parts`,
+//! attached on the worker, when it borrows a trait object), a class behind an
+//! `Arc` or a projection is cloned, a `Copy` class copied. An option object
+//! is read past an `AbortSignal` (`napi_support::options`): one passed
+//! where the options go throws a `TypeError`, not an empty object. A class held by
 //! value and borrowed (`&T` of an owned class, `&mut T` of any, a `&mut`
 //! view) is leased (`napi_support::Slot::lease`): its value goes with the
 //! call, every use of the instance meanwhile throws `Leased`, and it is back
@@ -40,7 +43,8 @@ impl Classes<'_> {
     /// One argument of a twin: its parameter, the statement converting it
     /// on the main thread into an owned `Send` value, the expression the
     /// worker passes, and whether that statement leases the argument. An
-    /// `Err` says why it cannot cross.
+    /// `Err` says why it cannot cross. `call` is the twin's JS name
+    /// (`ns.Class.nameAsync`), for what an argument it refuses throws.
     fn twin_arg(
         &self,
         ctx: usize,
@@ -48,6 +52,7 @@ impl Classes<'_> {
         pat: &Ident,
         ty: &Type,
         bounds: &BTreeMap<String, Option<Bound>>,
+        call: &str,
     ) -> Result<(TokenStream, Option<TokenStream>, TokenStream, bool), String> {
         let name = lower_camel(&pat.to_string());
         let tmp = format_ident!("__{pat}");
@@ -92,6 +97,16 @@ impl Classes<'_> {
             let conv = p.js_in(&same, &name);
             let pre = (conv.to_string() != same.to_string()).then(|| quote!(let #pat = #conv;));
             return Ok((quote!(#pat: #js), pre, quote!(#pat), false));
+        }
+        // `Arc<C>` by value, `C` behind an `Arc`: cloned, as the sync call does.
+        if let Some(c) = self.arc_class(ctx, this, r, inner) {
+            let id = self.ident(c);
+            return Ok((
+                quote!(#pat: &#id),
+                Some(quote!(let #tmp = #pat.__ref()?.clone();)),
+                quote!(#tmp),
+                false,
+            ));
         }
         if let Some(c) = self.class_of(ctx, this, inner) {
             let id = self.ident(c);
@@ -158,10 +173,58 @@ impl Classes<'_> {
             ));
         }
         if r == Some(false) && self.config.option_objects.contains(&last.as_str()) {
+            let s = self
+                .resolve(ctx, &segs, |s| {
+                    crate::sources::has_default(self.sources[s].files, last)
+                })
+                .ok_or_else(missing)?;
+            let files = self.sources[s].files;
+            if crate::option::has_input_lists(files, last) {
+                return Err(format!(
+                    "`{name}`: its option object borrows lists JS passes, which cannot cross to a \
+                     worker thread"
+                ));
+            }
+            if let Some(t) =
+                crate::option::dyn_traits(files, last).find(|t| !crate::option::send_sync(files, t))
+            {
+                return Err(format!(
+                    "`{name}`: its option object borrows a `dyn {t}`, and `{t}` has no `Send + \
+                     Sync` supertraits, so it cannot cross to a worker thread"
+                ));
+            }
             let o = format_ident!("{last}");
+            // Taken as any value, so an `AbortSignal` passed where the
+            // options go (the signal one place early) throws a `TypeError`
+            // instead of reading as an empty object.
+            let ts = format!(
+                "{}.{last} | undefined | null",
+                self.config
+                    .namespace_of(self.sources[s].root)
+                    .unwrap_or_default()
+            );
+            let param = quote!(#[napi(ts_arg_type = #ts)] #pat: Option<Unknown>);
+            let read = quote!(let #pat: Option<#o> = napi_support::options(&env, #call, #pat)?;);
+            if crate::option::has_dyn_borrows(files, last) {
+                // The owners cross beside the upstream value, which borrows
+                // them again on the worker thread.
+                let (own, owners) = (format_ident!("__{pat}_o"), format_ident!("__{pat}_w"));
+                return Ok((
+                    param,
+                    Some(quote! {
+                        #read
+                        let (#own, #owners) = #pat.unwrap_or_default().parts()?;
+                    }),
+                    quote!(&#owners.attach(#own)),
+                    false,
+                ));
+            }
             return Ok((
-                quote!(#pat: Option<#o>),
-                Some(quote!(let #tmp = #pat.unwrap_or_default().to_upstream()?;)),
+                param,
+                Some(quote! {
+                    #read
+                    let #tmp = #pat.unwrap_or_default().to_upstream()?;
+                }),
                 quote!(&#tmp),
                 false,
             ));
@@ -192,6 +255,16 @@ impl Classes<'_> {
             panic!("Config::asynchronous lists {label}, which gets no async twin: {why}")
         }
         let fail = |why: &str| -> ! { fail_at(&label, why) };
+        // The twin as JS calls it: `ns.Class.nameAsync`, `ns.nameAsync`.
+        let ns = self
+            .config
+            .namespace_of(self.sources[ctx].root)
+            .unwrap_or_default();
+        let js_call = match (this, free) {
+            (Some(c), _) => format!("{ns}.{}.{}Async", self.classes[c].name, lower_camel(&name)),
+            (None, Some((js, ns))) => format!("{ns}.{js}"),
+            (None, None) => format!("{ns}.{}Async", lower_camel(&name)),
+        };
         let recv = receiver(sig).unwrap_or_else(|| fail("its receiver has no JS form"));
         if this.is_some() && recv == Recv::None && name == "new" {
             fail("a constructor cannot be async: list a factory");
@@ -268,7 +341,7 @@ impl Classes<'_> {
             };
             let pat = &p.ident;
             let (param, p, f, leased) = self
-                .twin_arg(ctx, this, pat, &t.ty, &bounds)
+                .twin_arg(ctx, this, pat, &t.ty, &bounds, &js_call)
                 .unwrap_or_else(|why| fail(&why));
             if leased {
                 lent.push(format!("`{}`", lower_camel(&pat.to_string())));
@@ -406,6 +479,14 @@ mod tests {
         pub struct Scene; impl Scene { pub fn width(&self) -> u32 { 0 } }
         #[derive(Clone)] pub struct Tally; impl Tally { pub fn push(&mut self) {} }
         #[derive(Default)] pub struct Options;
+        pub enum Tag<'a> { Named(&'a str), Any }
+        #[derive(Default)] pub struct Filter<'a> { pub tags: &'a [Tag<'a>] }
+        pub trait Speller: Send + Sync {}
+        pub trait Loose {}
+        pub struct Lookup<'a> { pub speller: &'a dyn Speller }
+        impl Default for Lookup<'_> { fn default() -> Self { todo!() } }
+        pub struct Loosely<'a> { pub speller: &'a dyn Loose }
+        impl Default for Loosely<'_> { fn default() -> Self { todo!() } }
     ";
 
     /// What crossing to the worker makes of each argument type: whether it
@@ -421,7 +502,7 @@ mod tests {
                 ("toy", "Scene"),
                 ("toy", "Tally"),
             ],
-            option_objects: &["Options"],
+            option_objects: &["Options", "Filter", "Lookup", "Loosely"],
             ..Config::EMPTY
         };
         let classes = Classes::new(
@@ -436,7 +517,7 @@ mod tests {
         let lease = |ty: &str| {
             let ty: Type = syn::parse_str(ty).unwrap();
             classes
-                .twin_arg(0, None, &pat, &ty, &BTreeMap::new())
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
                 .map(|(_, _, _, leased)| leased)
                 .map_err(|_| ())
         };
@@ -460,13 +541,96 @@ mod tests {
             ("&mut Scene", Err(())),
             ("&Tally", Ok(false)),
             ("&mut Tally", Ok(true)),
-            // An option object becomes its upstream struct.
+            // An option object becomes its upstream struct; one borrowing a
+            // trait object crosses with its owners when the trait is `Send +
+            // Sync`. One borrowing lists JS passes cannot cross.
             ("&Options", Ok(false)),
+            ("&Lookup", Ok(false)),
+            ("&Loosely", Err(())),
+            ("&Filter", Err(())),
+            // `Arc<C>` by value: the instance's `Arc`, cloned.
+            ("Arc<Scene>", Ok(false)),
+            ("Arc<Tally>", Ok(false)),
+            ("Arc<Dot>", Err(())),
             // Nothing maps it.
             ("Grid", Err(())),
             ("&mut [u8]", Err(())),
         ] {
             assert_eq!(lease(ty), want, "{ty}");
         }
+    }
+
+    /// An option-object argument is taken as any value and read by
+    /// `napi_support::options`, which refuses an `AbortSignal` naming the
+    /// twin; the TypeScript says what it is. One borrowing a trait object
+    /// is built apart on the main thread and put back together on the worker.
+    #[test]
+    fn an_option_object_is_read_past_a_signal() {
+        let files: Vec<syn::File> = vec![syn::parse_str(FIXTURE).unwrap()];
+        let modules = BTreeMap::new();
+        let classes = Classes::new(
+            vec![Source {
+                root: "toy",
+                files: &files,
+                modules: &modules,
+            }],
+            Config {
+                crates: &[crate::Crate {
+                    pkgs: &["toy"],
+                    root: "toy",
+                    ns: "toy",
+                    ..crate::Crate::EMPTY
+                }],
+                option_objects: &["Options", "Lookup", "Filter", "Loosely"],
+                ..Config::EMPTY
+            },
+        );
+        let pat = format_ident!("opt");
+        let cross = |ty: &str| {
+            let ty: Type = syn::parse_str(ty).unwrap();
+            let (param, pre, fwd, _) = classes
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
+                .unwrap();
+            (param.to_string(), pre.unwrap().to_string(), fwd.to_string())
+        };
+        let read =
+            quote!(let opt: Option<Options> = napi_support::options(&env, "toy.fAsync", opt)?;);
+        assert_eq!(
+            cross("&Options"),
+            (
+                quote!(#[napi(ts_arg_type = "toy.Options | undefined | null")] opt: Option<Unknown>)
+                    .to_string(),
+                quote! {
+                    #read
+                    let __opt = opt.unwrap_or_default().to_upstream()?;
+                }
+                .to_string(),
+                quote!(&__opt).to_string(),
+            )
+        );
+        let read =
+            quote!(let opt: Option<Lookup> = napi_support::options(&env, "toy.fAsync", opt)?;);
+        let (_, pre, fwd) = cross("&Lookup");
+        assert_eq!(
+            (pre, fwd),
+            (
+                quote! {
+                    #read
+                    let (__opt_o, __opt_w) = opt.unwrap_or_default().parts()?;
+                }
+                .to_string(),
+                quote!(&__opt_w.attach(__opt_o)).to_string(),
+            )
+        );
+        // Why the others cannot cross, as the panic listing the twin says.
+        let why = |ty: &str| {
+            let ty: Type = syn::parse_str(ty).unwrap();
+            classes
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
+                .err()
+                .unwrap()
+        };
+        assert!(why("&Filter").contains("borrows lists JS passes"));
+        assert!(why("&Loosely").contains("`Loose` has no `Send + Sync` supertraits"));
     }
 }

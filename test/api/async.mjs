@@ -281,3 +281,16 @@ const transform = tiny_skia.Transform.identity();
   const pngs = await Promise.all(pixmaps.map((p) => p.encodePngAsync()));
   assert.ok(pngs.every((png) => Buffer.compare(png, pngs[0]) === 0));
 }
+
+// 8. An AbortSignal where the options object goes (one place early) is a
+//    TypeError, not an empty options object and no signal.
+{
+  const ac = new AbortController();
+  const early = (e) => e instanceof TypeError && e.code === 'InvalidArg'
+    && e.message === 'usvg.Tree.fromStrAsync: the signal goes last; pass the options object (or undefined) first';
+  assert.throws(() => usvg.Tree.fromStrAsync(SVG, ac.signal), early);
+  assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), ac.signal), /fromDataAsync: the signal goes last/);
+  const tree = await usvg.Tree.fromStrAsync(SVG, undefined, ac.signal);
+  assert.throws(() => tree.toStringAsync(ac.signal), /toStringAsync: the signal goes last/);
+  assert.equal(typeof (await tree.toStringAsync({}, ac.signal)), 'string');
+}

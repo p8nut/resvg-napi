@@ -27,6 +27,9 @@ export declare namespace dep {
 }
 
 export declare namespace hand {
+  export interface Quiet {
+    [Symbol.dispose](): void
+  }
   export interface Shout {
     [Symbol.dispose](): void
   }
@@ -43,6 +46,9 @@ export declare namespace toy {
     [Symbol.dispose](): void
   }
   export interface Counter {
+    [Symbol.dispose](): void
+  }
+  export interface Dictionary {
     [Symbol.dispose](): void
   }
   export interface Dot {
@@ -75,7 +81,13 @@ export declare namespace toy {
   export interface Tally {
     [Symbol.dispose](): void
   }
+  export interface Upper {
+    [Symbol.dispose](): void
+  }
   export interface Vec2 {
+    [Symbol.dispose](): void
+  }
+  export interface Words {
     [Symbol.dispose](): void
   }
 }

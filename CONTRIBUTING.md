@@ -266,11 +266,29 @@ hooks:
   `Config::providers` lists the rest, the classes the template writes:
   `imageHrefResolver` and `fontResolver` take the `guard` classes (below,
   ADR 0002, Q26). An entry with no `class` (`Provider::DOC`) only adds a
-  paragraph to a derived provider's field doc. napi checks
+  paragraph to a derived provider's field doc. Every provider of a type
+  counts, the listed ones first: two or more make the field napi's
+  `Either<ClassInstance<'a, A>, ClassInstance<'a, B>>` (`A | B` in
+  TypeScript), and the value is matched on which one JS passed. napi checks
   the class: another class's instance, or a plain object, throws (natively by
   type tag, on WASI by the class recorded at wrap time). A field with no JS
   form and no provider is left out of the type and keeps its default, and the
   report lists it as `no provider`.
+- **Trait-object fields**: a field `&'a dyn Trait` is keyed by the trait's
+  name (`Provider { ty: "Speller", .. }`), and each provider's expression
+  yields an `Arc<dyn Trait>` (an `Arc` of the type, coerced). A class held
+  behind a read-only `Arc` whose type has `impl Trait for X` provides one
+  with no entry, its `Arc` shared. The upstream value cannot borrow from the
+  JS object past the call, nor be `'static` without a leak, so such a struct
+  gets `parts(&self) -> (Upstream<'static>, <Name>Owners)` instead of
+  `to_upstream`: the upstream value with every other field set, and the
+  `Arc`s apart. `<Name>Owners::attach(o)` lends them to `o` for the call.
+  Both halves are owned, and `Send` when the trait has `Send + Sync`
+  supertraits, so an async twin builds them on the main thread and attaches
+  on the worker. A struct with both a trait-object field and a list field
+  (below) fails the build, and so does a twin over a trait that is not
+  `Send + Sync`. The toy's `toy.Lookup.speller`, a `&dyn Speller`, takes a
+  `hand.Quiet` (listed), a `toy.Upper` or a `toy.Dictionary` (derived).
 - **Converters** (`Config::converters`): "a field of type `T` takes the JS
   type `J`, converted by the template function `f`". For a type the generator
   cannot read, such as xmlwriter's `Indent`, a payload enum of a crate it does not
@@ -429,7 +447,13 @@ Q34):
   `paint(view: &mut CanvasView)` takes the `Canvas` and calls `as_view()` on
   it. Derived when exactly one `&mut self` method of a listed class returns
   `V<'_>`; `Config::views` settles two. A generic `P: AsRef<Path>` or `S: Into<String>` is a
-  string.
+  string. An `Arc<C>` taken by value, `C` a class behind an `Arc`, takes
+  the instance and shares its `Arc` (`toy.Dictionary.of(words)`). A
+  zero-input `impl FnOnce() -> R` takes what the closure would return: an
+  `R`, or the `X` of a type parameter `R: Into<X>`, converted before the
+  call and moved into `move || v` (`new toy.Dictionary(words)` for
+  `Dictionary::new(load: impl FnOnce() -> W)`, `W: Into<Arc<Words>>`).
+  Laziness is lost: JS built the value already.
 - **Conversions** come from Rust's traits, one direction each and with
   nothing reported when the other is missing (Q34): `FromStr` gives a static
   `fromStr(s)` that throws, `Display` gives `toString()`. A class whose fields
@@ -677,6 +701,13 @@ render-then-encode chain (Q29): two round trips, which the helpers chain.
   fast call cannot slip past a check. A copy-on-write class (`fontdb.Database`
   loading fonts) is leased the same way: its `Arc` goes with the call, and
   other handles on the same value keep reading theirs.
+- **An option object** is taken as any value and read by
+  `napi_support::options`: an `AbortSignal` there (the signal passed one
+  place early) throws a `TypeError` (`<fn>: the signal goes last; pass the
+  options object (or undefined) first`) rather than reading as an empty
+  object; the `.d.ts` still says `opt?: ns.Options | undefined | null`. One
+  borrowing lists JS passes cannot cross (it borrows them on the main
+  thread): listing a twin of a member taking one fails the build.
 - **`signal`** is checked before anything is read (`napi_support::Signal`):
   not an `AbortSignal`, it throws. Already aborted, the call rejects with an
   `AbortError` and never runs, its leases back before the promise is
@@ -697,7 +728,9 @@ The toy has one of each: a static that throws (`Canvas.fromTextAsync`),
 free functions taking a leased view (`paintAsync`), a union (`countAsync`)
 and numbers (`spinAsync`, slow on purpose, to queue behind), and methods
 leasing an owned receiver (`fillAsync`), leasing a copy-on-write one
-(`pushAsync`) and cloning an `Arc` (`joinedAsync`).
+(`pushAsync`) and cloning an `Arc` (`joinedAsync`), a static taking an
+`Arc` (`Dictionary.ofAsync`), and an option object borrowing a trait object
+(`respellAsync`).
 
 If you are adding to the API, `build/config.rs` is where it goes: a class,
 a function or a twin is a line of an allowlist, and the generator does the

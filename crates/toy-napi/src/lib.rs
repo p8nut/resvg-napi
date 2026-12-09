@@ -28,7 +28,7 @@ pub fn take_logs() -> Vec<String> {
 use toy::toy_dep;
 #[doc = " The toy's hand-written providers (`hand.*`): src/hand.rs."]
 mod hand;
-use hand::HandShout;
+use hand::{HandQuiet, HandShout};
 #[doc = " A number or `'auto'` as a `toy::Width`: `GEN.converters`."]
 fn width_from_js(
     v: &Either<f64, String>,
@@ -67,6 +67,50 @@ pub struct ToyTag {
 pub struct ToyFilter {
     pub tags: Option<Vec<ToyTag>>,
     pub min_len: Option<f64>,
+}
+#[doc = " Respells the words it knows, loaded the first time it spells: a speller"]
+#[doc = " over data loaded lazily, shared behind an `Arc`."]
+#[doc = ""]
+#[doc = " A shared, read-only `toy::Dictionary`."]
+#[napi(js_name = "Dictionary", namespace = "toy")]
+pub struct ToyDictionary {
+    inner: napi_support::Slot<std::sync::Arc<toy::Dictionary>>,
+}
+#[doc = " Writes every word in capitals, after a prefix: a speller shared behind"]
+#[doc = " an `Arc`."]
+#[doc = ""]
+#[doc = " A shared, read-only `toy::Upper`."]
+#[napi(js_name = "Upper", namespace = "toy")]
+pub struct ToyUpper {
+    inner: napi_support::Slot<std::sync::Arc<toy::Upper>>,
+}
+#[doc = " How [`respell`] goes: an option struct borrowing a trait object, as a"]
+#[doc = " resolver is borrowed for one parse."]
+#[doc = ""]
+#[doc = " Every field is optional: one left out keeps the `Default` value."]
+#[napi(object, object_to_js = false, js_name = "Lookup", namespace = "toy")]
+#[derive(Default)]
+pub struct ToyLookup<'a> {
+    #[doc = " The speller each word goes through."]
+    #[doc = ""]
+    #[doc = " Default: keeps every word"]
+    #[doc = ""]
+    #[doc = " A `hand.Quiet`, `toy.Upper` or `toy.Dictionary`, shared with the lookup."]
+    pub speller: Option<
+        Either3<
+            ClassInstance<'a, HandQuiet>,
+            ClassInstance<'a, ToyUpper>,
+            ClassInstance<'a, ToyDictionary>,
+        >,
+    >,
+    #[doc = " Words shorter than this are kept."]
+    #[doc = ""]
+    #[doc = " Default: 0"]
+    pub min_len: Option<f64>,
+}
+#[doc = " What a `Lookup` borrows as trait objects, owned: `parts` makes it, `attach` lends it."]
+pub struct ToyLookupOwners {
+    speller: Option<std::sync::Arc<dyn toy::Speller>>,
 }
 #[doc = " How to build a [`Counter`]."]
 #[doc = ""]
@@ -210,6 +254,13 @@ pub struct ToyCanvas {
 #[napi(js_name = "Scene", namespace = "toy")]
 pub struct ToyScene {
     inner: napi_support::Slot<std::sync::Arc<toy::Scene>>,
+}
+#[doc = " The words a [`Dictionary`] respells, as `from=to` pairs."]
+#[doc = ""]
+#[doc = " A shared, read-only `toy::Words`."]
+#[napi(js_name = "Words", namespace = "toy")]
+pub struct ToyWords {
+    inner: napi_support::Slot<std::sync::Arc<toy::Words>>,
 }
 #[doc = " A named list of items."]
 #[doc = ""]
@@ -575,6 +626,47 @@ impl ToyFilter {
             o.min_len.0 = napi_support::int("minLen", v)?;
         }
         Ok(o)
+    }
+}
+impl ToyLookup<'_> {
+    #[doc = " The upstream value: `Default`, with what JS provided on top, but for"]
+    #[doc = " the trait objects it borrows, which come apart, owned: `Send` when"]
+    #[doc = " each trait is, so both can cross to a worker thread."]
+    fn parts(&self) -> Result<(toy::Lookup<'static>, ToyLookupOwners), String> {
+        let mut o = <toy::Lookup<'static>>::default();
+        if let Some(v) = self.min_len {
+            o.min_len = napi_support::int::<u32>("minLen", v)?;
+        }
+        let mut speller = None;
+        if let Some(v) = &self.speller {
+            speller = Some(match v {
+                Either3::A(v) => {
+                    let v = &**v;
+                    let __p: std::sync::Arc<dyn toy::Speller> = v.speller()?;
+                    __p
+                }
+                Either3::B(v) => {
+                    let v = &**v;
+                    let __p: std::sync::Arc<dyn toy::Speller> = v.__ref()?.clone();
+                    __p
+                }
+                Either3::C(v) => {
+                    let v = &**v;
+                    let __p: std::sync::Arc<dyn toy::Speller> = v.__ref()?.clone();
+                    __p
+                }
+            });
+        }
+        Ok((o, ToyLookupOwners { speller }))
+    }
+}
+impl ToyLookupOwners {
+    #[doc = " `o` borrowing the trait objects held here."]
+    fn attach<'s>(&'s self, mut o: toy::Lookup<'s>) -> toy::Lookup<'s> {
+        if let Some(v) = &self.speller {
+            o.speller = &**v;
+        }
+        o
     }
 }
 impl ToyOptions {
@@ -1889,6 +1981,217 @@ impl ToyKey {
         Self::__from(toy::Key::LAST)
     }
 }
+impl ToyUpper {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<toy::Upper>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __from(inner: toy::Upper) -> Self {
+        Self::wrap(std::sync::Arc::new(inner))
+    }
+    fn __ref(&self) -> Result<&std::sync::Arc<toy::Upper>, String> {
+        self.inner.get("Upper")
+    }
+    fn __mut(&mut self) -> Result<&mut std::sync::Arc<toy::Upper>, String> {
+        self.inner.get_mut("Upper")
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyUpper {
+    #[napi(constructor)]
+    #[allow(clippy::redundant_closure)]
+    pub fn new() -> Result<Self, String> {
+        let __v = napi_support::contained("Upper::new", <toy::Upper>::new)
+            .map_err(napi_support::coded)?;
+        Ok(ToyUpper::wrap(__v))
+    }
+    #[doc = " The prefix made only once it is needed: a zero-input closure, which"]
+    #[doc = " JS hands its result instead."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn prefixed(prefix: String) -> Result<Self, String> {
+        let __prefix_v = prefix;
+        let __v = napi_support::contained("Upper::prefixed", || {
+            <toy::Upper>::prefixed(move || __prefix_v)
+        })
+        .map_err(napi_support::coded)?;
+        Ok(ToyUpper::wrap(__v))
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn prefix(&self) -> Result<String, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Upper::prefix", || __self.prefix())
+            .map_err(napi_support::coded)?;
+        Ok(__v.to_string())
+    }
+    #[doc = " Drops this instance's reference now, not at garbage collection: every"]
+    #[doc = " later call throws `Disposed`. The value lives on while another instance"]
+    #[doc = " holds it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Upper")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+impl ToyWords {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<toy::Words>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __from(inner: toy::Words) -> Self {
+        Self::wrap(std::sync::Arc::new(inner))
+    }
+    fn __ref(&self) -> Result<&std::sync::Arc<toy::Words>, String> {
+        self.inner.get("Words")
+    }
+    fn __mut(&mut self) -> Result<&mut std::sync::Arc<toy::Words>, String> {
+        self.inner.get_mut("Words")
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyWords {
+    #[doc = " The `from=to` pairs of `text`, separated by spaces: anything else is"]
+    #[doc = " skipped."]
+    #[napi(constructor)]
+    #[allow(clippy::redundant_closure)]
+    pub fn new(text: String) -> Result<Self, String> {
+        let __v = napi_support::contained("Words::new", || <toy::Words>::new(&text))
+            .map_err(napi_support::coded)?;
+        Ok(ToyWords::wrap(__v))
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn len(&self) -> Result<u32, String> {
+        let __self = self.__ref()?;
+        let __v =
+            napi_support::contained("Words::len", || __self.len()).map_err(napi_support::coded)?;
+        Ok(u32::try_from(__v).unwrap_or(u32::MAX))
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn is_empty(&self) -> Result<bool, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Words::is_empty", || __self.is_empty())
+            .map_err(napi_support::coded)?;
+        Ok(__v)
+    }
+    #[doc = " Drops this instance's reference now, not at garbage collection: every"]
+    #[doc = " later call throws `Disposed`. The value lives on while another instance"]
+    #[doc = " holds it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Words")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+impl ToyDictionary {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<toy::Dictionary>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __from(inner: toy::Dictionary) -> Self {
+        Self::wrap(std::sync::Arc::new(inner))
+    }
+    fn __ref(&self) -> Result<&std::sync::Arc<toy::Dictionary>, String> {
+        self.inner.get("Dictionary")
+    }
+    fn __mut(&mut self) -> Result<&mut std::sync::Arc<toy::Dictionary>, String> {
+        self.inner.get_mut("Dictionary")
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyDictionary {
+    #[doc = " Loads its words with `load`, once, the first time it spells."]
+    #[napi(constructor)]
+    #[allow(clippy::redundant_closure)]
+    pub fn new(load: &ToyWords) -> Result<Self, String> {
+        let __load = load.__ref()?.clone();
+        let __load_v = __load;
+        let __v = napi_support::contained("Dictionary::new", || {
+            <toy::Dictionary>::new(move || __load_v)
+        })
+        .map_err(napi_support::coded)?;
+        Ok(ToyDictionary::wrap(__v))
+    }
+    #[doc = " Over words loaded already, shared rather than copied."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn of(words: &ToyWords) -> Result<Self, String> {
+        let __words = words.__ref()?.clone();
+        let __v = napi_support::contained("Dictionary::of", || <toy::Dictionary>::of(__words))
+            .map_err(napi_support::coded)?;
+        Ok(ToyDictionary::wrap(__v))
+    }
+    #[doc = " `of` on a worker thread. The arguments are read now, the call runs"]
+    #[doc = " off the main thread, and the promise resolves with its result or rejects"]
+    #[doc = " as `of` throws. `signal` drops the call while it is still queued."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn of_async(
+        words: &ToyWords,
+        env: Env,
+        #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
+            napi_support::Signal,
+        >,
+    ) -> Result<PromiseRaw<'static, ToyDictionary>, String> {
+        let __words = words.__ref()?.clone();
+        napi_support::spawn(
+            env,
+            vec![],
+            move || {
+                napi_support::contained("Dictionary::of", || <toy::Dictionary>::of(__words))
+                    .map_err(napi_support::coded)
+            },
+            |__v| Ok(ToyDictionary::wrap(__v)),
+            signal,
+        )
+    }
+    #[doc = " Whether its words are loaded."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn loaded(&self) -> Result<bool, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Dictionary::loaded", || __self.loaded())
+            .map_err(napi_support::coded)?;
+        Ok(__v)
+    }
+    #[doc = " Drops this instance's reference now, not at garbage collection: every"]
+    #[doc = " later call throws `Disposed`. The value lives on while another instance"]
+    #[doc = " holds it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Dictionary")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
 impl From<&toy::Layer> for ToyLayer {
     fn from(v: &toy::Layer) -> Self {
         Self::__from(v.clone())
@@ -2186,6 +2489,42 @@ pub fn toy_boom_async(
         env,
         vec![],
         move || napi_support::contained("boom", || toy::boom(&why)).map_err(napi_support::coded),
+        |__v| Ok(__v),
+        signal,
+    )
+}
+#[doc = " `text`, each word respelled by `lookup`'s speller."]
+#[napi(js_name = "respell", namespace = "toy")]
+#[allow(clippy::redundant_closure)]
+pub fn toy_respell(text: String, lookup: Option<ToyLookup>) -> Result<String, String> {
+    let (__lookup_o, __lookup_w) = lookup.unwrap_or_default().parts()?;
+    let __lookup = __lookup_w.attach(__lookup_o);
+    let __v = napi_support::contained("respell", || toy::respell(&text, &__lookup))
+        .map_err(napi_support::coded)?;
+    Ok(__v)
+}
+#[doc = " `respell` on a worker thread. The arguments are read now, the call runs"]
+#[doc = " off the main thread, and the promise resolves with its result or rejects"]
+#[doc = " as `respell` throws. `signal` drops the call while it is still queued."]
+#[napi(js_name = "respellAsync", namespace = "toy")]
+#[allow(clippy::redundant_closure)]
+pub fn toy_respell_async(
+    text: String,
+    #[napi(ts_arg_type = "toy.Lookup | undefined | null")] lookup: Option<Unknown>,
+    env: Env,
+    #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<napi_support::Signal>,
+) -> Result<PromiseRaw<'static, String>, String> {
+    let lookup: Option<ToyLookup> = napi_support::options(&env, "toy.respellAsync", lookup)?;
+    let (__lookup_o, __lookup_w) = lookup.unwrap_or_default().parts()?;
+    napi_support::spawn(
+        env,
+        vec![],
+        move || {
+            napi_support::contained("respell", || {
+                toy::respell(&text, &__lookup_w.attach(__lookup_o))
+            })
+            .map_err(napi_support::coded)
+        },
         |__v| Ok(__v),
         signal,
     )
@@ -3271,11 +3610,13 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("dep"), "Cell"),
         (Some("dep"), "Grid"),
         (Some("dep"), "Mark"),
+        (Some("hand"), "Quiet"),
         (Some("hand"), "Shout"),
         (Some("toy"), "Album"),
         (Some("toy"), "Canvas"),
         (Some("toy"), "Color"),
         (Some("toy"), "Counter"),
+        (Some("toy"), "Dictionary"),
         (Some("toy"), "Dot"),
         (Some("toy"), "Entry"),
         (Some("toy"), "Frame"),
@@ -3286,7 +3627,9 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("toy"), "Scene"),
         (Some("toy"), "Stamp"),
         (Some("toy"), "Tally"),
+        (Some("toy"), "Upper"),
         (Some("toy"), "Vec2"),
+        (Some("toy"), "Words"),
     ];
     for (ns, name) in classes {
         let scope: Object = match ns {
@@ -3330,6 +3673,64 @@ pub fn on_load(env: Env, exports: Object) -> Result<()> {
     alias_dispose(&env, exports)?;
     define_statics(&env, exports)?;
     Ok(())
+}
+#[napi(namespace = "toy")]
+impl ToyDictionary {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Dictionary",
+            &["disposed"],
+            &["loaded"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Dictionary".to_string()
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyUpper {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Upper",
+            &["disposed"],
+            &["prefix"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Upper".to_string()
+    }
 }
 #[napi(namespace = "toy")]
 impl ToyKey {
@@ -3590,6 +3991,35 @@ impl ToyScene {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "Scene".to_string()
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyWords {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Words",
+            &["disposed"],
+            &["len", "isEmpty"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Words".to_string()
     }
 }
 #[napi(namespace = "toy")]
@@ -3951,5 +4381,34 @@ impl HandShout {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "Shout".to_string()
+    }
+}
+#[napi(namespace = "hand")]
+impl HandQuiet {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Quiet",
+            &["disposed"],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Quiet".to_string()
     }
 }

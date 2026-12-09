@@ -70,6 +70,15 @@ const GEN: Config = Config {
             provide: "v.finish()?",
             doc: "A `hand.Shout`. Left out, the line is unchanged.",
         },
+        // `Lookup::speller`, a `&dyn Speller`, keyed by the trait: the
+        // hand-written `hand.Quiet`, and `toy.Upper` and `toy.Dictionary`,
+        // derived (each implements `Speller`). JS passes any of the three.
+        Provider {
+            ty: "Speller",
+            class: "HandQuiet",
+            provide: "v.speller()?",
+            doc: "A `hand.Quiet`, `toy.Upper` or `toy.Dictionary`, shared with the lookup.",
+        },
     ],
     // `ReportOptions::width` is a payload enum: `width_from_js` below reads
     // a number or `'auto'`.
@@ -100,6 +109,9 @@ const GEN: Config = Config {
     // One class of each holding: `Counter` shared, `Tally` copied on
     // write, `Vec2` and `Color` by value, `Canvas` owned. `Vec2` and
     // `alt::Color` are plain data, and the two `Color`s share a JS name.
+    // `Upper` and `Dictionary` implement `Speller`: each provides
+    // `Lookup::speller`, a `&dyn Speller`. `Dictionary::new` takes a
+    // zero-input closure returning `impl Into<Arc<Words>>`: a `toy.Words`.
     classes: &[
         ("toy", "Counter"),
         ("toy", "Tally"),
@@ -110,6 +122,9 @@ const GEN: Config = Config {
         ("toy", "Scene"),
         ("toy", "Key"),
         ("toy_dep", "Grid"),
+        ("toy", "Upper"),
+        ("toy", "Words"),
+        ("toy", "Dictionary"),
     ],
     functions: &[
         ("toy", "report"),
@@ -119,6 +134,7 @@ const GEN: Config = Config {
         ("toy", "spin"),
         ("toy", "copies"),
         ("toy", "boom"),
+        ("toy", "respell"),
     ],
     // Async twins, one of each shape: a static that throws
     // (`Canvas.fromTextAsync`), free functions taking a view of an owned
@@ -128,7 +144,9 @@ const GEN: Config = Config {
     // owned receiver leased for `&mut` (`fillAsync`), a copy-on-write one
     // leased (`pushAsync`) and an `Arc` cloned (`joinedAsync`). `boomAsync`
     // and `Canvas.smashAsync` panic on the worker thread, the second holding
-    // the lease.
+    // the lease. `Dictionary.ofAsync` clones the `Arc` it takes by value,
+    // and `respellAsync` takes an option object borrowing a trait object,
+    // its owners attached on the worker thread.
     asynchronous: &[
         ("toy", "Canvas::from_text"),
         ("toy", "Canvas::fill"),
@@ -140,6 +158,8 @@ const GEN: Config = Config {
         ("toy", "paint"),
         ("toy", "count"),
         ("toy", "spin"),
+        ("toy", "respell"),
+        ("toy", "Dictionary::of"),
     ],
     // `paint` writes through a `CanvasView`, which JS hands over as the
     // `Canvas` it borrows. Two of its methods return one (`as_view` and
@@ -356,6 +376,9 @@ fn main() {
             "toy::Scene is a class: Shared",
             "toy::Key is a class: Value",
             "toy_dep::Grid is a class: SharedCow",
+            "toy::Upper is a class: Shared",
+            "toy::Words is a class: Shared",
+            "toy::Dictionary is a class: Shared",
             "toy_dep::Area is a class: Value",
             "toy_dep::Cell is a class: Value",
             "toy_dep::Mark is a class: Value, plain data",

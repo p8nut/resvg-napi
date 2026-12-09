@@ -110,9 +110,12 @@ pub struct Config {
     /// class the template writes instead (a resolver). One of a listed class
     /// needs no entry: an `Arc<T>` field of a class held behind an `Arc` is
     /// supplied by an instance of it, the `Arc` shared, and a `T` field of a
-    /// class held by value and not plain data by an instance of it, copied.
-    /// An entry naming no
-    /// `class` ([`Provider::DOC`]) only documents such a field.
+    /// class held by value and not plain data by an instance of it, copied;
+    /// a `&'a dyn Trait` field by an instance of any class held behind a
+    /// read-only `Arc` whose type implements `Trait`, its `Arc` shared. An
+    /// entry naming no `class` ([`Provider::DOC`]) only documents such a
+    /// field. Every provider of a field counts, the listed ones first: two
+    /// or more make it napi's `Either` of their instances.
     pub providers: &'static [Provider],
     /// Option fields of a type the generator cannot read (a payload enum of
     /// a crate it does not parse), converted from a JS value by a template
@@ -270,15 +273,21 @@ pub struct Iterated {
 /// `provide` makes the field's value out of it. With `class` empty, the
 /// provider is the one derived from a listed class (see
 /// [`Config::providers`]), and `doc` is added to it.
+///
+/// A field borrowing a trait object, `&'a dyn Trait`, is keyed by the
+/// trait's name alone (`Speller`), and `provide` yields an `Arc` the
+/// option object's owners hold for the call: `Arc<dyn Trait>`, or an `Arc`
+/// of a type implementing it, coerced (see [`option::option_object`]).
 pub struct Provider {
     /// The field's upstream type, as the generator spells it (no spaces):
-    /// `Arc<toy::Tally>`.
+    /// `Arc<toy::Tally>`; for `&'a dyn Trait`, the trait's name (`Speller`).
     pub ty: &'static str,
     /// The class's Rust ident in the generated code. A namespaced class is
     /// named as before [`emit::namespaced`] prefixes it, by its upstream name
     /// (`Tally`); a class the template writes, by its own ident.
     pub class: &'static str,
-    /// A Rust expression of `v`, a `&` to the instance, giving the value. It
+    /// A Rust expression of `v`, a `&` to the instance, giving the value
+    /// (for a trait object, the `Arc` that owns it). It
     /// may `?` a `Result<_, String>`: `v.__ref()?` is a generated class's
     /// value, which throws `Disposed` once `dispose()` emptied it.
     pub provide: &'static str,

@@ -5,8 +5,8 @@
 use std::fmt;
 use std::path::Path;
 use std::str::FromStr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub mod alt;
 mod limits;
@@ -1219,4 +1219,158 @@ impl Stamp {
 pub enum Ink {
     Plain,
     Stamped(Arc<Stamp>),
+}
+
+/// Respells a word: what a [`Lookup`] borrows, as a trait object. `Send +
+/// Sync`, so a lookup crosses to another thread.
+pub trait Speller: Send + Sync {
+    /// `word` respelled, or `None` to keep it.
+    fn spell(&self, word: &str) -> Option<String>;
+}
+
+/// Keeps every word: the speller a [`Lookup`] borrows by default.
+struct Keep;
+
+impl Speller for Keep {
+    fn spell(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+/// Writes every word in capitals, after a prefix: a speller shared behind
+/// an `Arc`.
+#[derive(Debug, Default)]
+pub struct Upper {
+    prefix: String,
+}
+
+impl Upper {
+    pub fn new() -> Arc<Upper> {
+        Arc::default()
+    }
+
+    /// The prefix made only once it is needed: a zero-input closure, which
+    /// JS hands its result instead.
+    pub fn prefixed(prefix: impl FnOnce() -> String) -> Arc<Upper> {
+        Arc::new(Upper { prefix: prefix() })
+    }
+
+    pub fn prefix(&self) -> &str {
+        &self.prefix
+    }
+}
+
+impl Speller for Upper {
+    fn spell(&self, word: &str) -> Option<String> {
+        Some(format!("{}{}", self.prefix, word.to_uppercase()))
+    }
+}
+
+/// The words a [`Dictionary`] respells, as `from=to` pairs.
+#[derive(Debug, Default)]
+pub struct Words {
+    pairs: Vec<(String, String)>,
+}
+
+impl Words {
+    /// The `from=to` pairs of `text`, separated by spaces: anything else is
+    /// skipped.
+    pub fn new(text: &str) -> Arc<Words> {
+        let pairs = text
+            .split_whitespace()
+            .filter_map(|p| p.split_once('='))
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        Arc::new(Words { pairs })
+    }
+
+    pub fn len(&self) -> usize {
+        self.pairs.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+}
+
+type Load = Box<dyn FnOnce() -> Arc<Words> + Send>;
+
+/// Respells the words it knows, loaded the first time it spells: a speller
+/// over data loaded lazily, shared behind an `Arc`.
+pub struct Dictionary {
+    words: OnceLock<Arc<Words>>,
+    load: Mutex<Option<Load>>,
+}
+
+impl Dictionary {
+    /// Loads its words with `load`, once, the first time it spells.
+    pub fn new<W: Into<Arc<Words>>>(load: impl FnOnce() -> W + Send + 'static) -> Arc<Dictionary> {
+        Arc::new(Dictionary {
+            words: OnceLock::new(),
+            load: Mutex::new(Some(Box::new(move || load().into()))),
+        })
+    }
+
+    /// Over words loaded already, shared rather than copied.
+    pub fn of(words: Arc<Words>) -> Arc<Dictionary> {
+        Arc::new(Dictionary {
+            words: OnceLock::from(words),
+            load: Mutex::new(None),
+        })
+    }
+
+    /// Whether its words are loaded.
+    pub fn loaded(&self) -> bool {
+        self.words.get().is_some()
+    }
+
+    fn words(&self) -> &Words {
+        self.words.get_or_init(|| {
+            let load = self.load.lock().unwrap_or_else(|e| e.into_inner()).take();
+            load.map_or_else(Arc::default, |l| l())
+        })
+    }
+}
+
+impl Speller for Dictionary {
+    fn spell(&self, word: &str) -> Option<String> {
+        let pairs = &self.words().pairs;
+        pairs
+            .iter()
+            .find(|(a, _)| a == word)
+            .map(|(_, b)| b.clone())
+    }
+}
+
+/// How [`respell`] goes: an option struct borrowing a trait object, as a
+/// resolver is borrowed for one parse.
+pub struct Lookup<'a> {
+    /// The speller each word goes through.
+    ///
+    /// Default: keeps every word
+    pub speller: &'a dyn Speller,
+    /// Words shorter than this are kept.
+    ///
+    /// Default: 0
+    pub min_len: u32,
+}
+
+impl Default for Lookup<'_> {
+    fn default() -> Self {
+        Lookup {
+            speller: &Keep,
+            min_len: 0,
+        }
+    }
+}
+
+/// `text`, each word respelled by `lookup`'s speller.
+pub fn respell(text: &str, lookup: &Lookup) -> String {
+    text.split_whitespace()
+        .map(|w| match w.len() < lookup.min_len as usize {
+            true => w.to_string(),
+            false => lookup.speller.spell(w).unwrap_or_else(|| w.to_string()),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }

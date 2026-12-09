@@ -7,7 +7,8 @@
 //! - [`logs`]: what the wrapped crates report through `log`, bounded,
 //!   for the whole process.
 //! - [`fs`]: reads of caller-named files, capped.
-//! - [`Signal`]: an `AbortSignal` argument, checked before napi converts it.
+//! - [`Signal`]: an `AbortSignal` argument, checked before napi converts it;
+//!   [`options`]: an options object that must not be one.
 //! - [`inspect`]: what `console.log` prints for a class instance.
 //! - [`Projection`]: a value borrowed out of an `Arc`-held owner, kept alive
 //!   with it.
@@ -621,6 +622,38 @@ impl FromNapiValue for Signal {
         let signal = unsafe { AbortSignal::from_napi_value(env, value) }?;
         Ok(Signal { signal, aborted })
     }
+}
+
+/// The options-object argument of an async call `call` (its JS name, for
+/// the message), taken as any value and converted here: `None` for
+/// `undefined` or `null`, a `TypeError` for an `AbortSignal`, else what napi
+/// makes of it. Every field of an options object is optional, so napi would
+/// read a signal passed one place early (`f(x, signal)` for `f(x, options,
+/// signal)`) as an empty object, and the call would run unsignalled.
+pub fn options<T: FromNapiValue>(
+    env: &Env,
+    call: &str,
+    value: Option<Unknown>,
+) -> std::result::Result<Option<T>, Thrown> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let ctor = env
+        .get_global()
+        .and_then(|g| g.get_named_property_unchecked::<Function>("AbortSignal"))
+        .map_err(coded)?;
+    if value.instanceof(ctor).map_err(coded)? {
+        let message =
+            format!("{call}: the signal goes last; pass the options object (or undefined) first");
+        env.throw_type_error(&message, Some("InvalidArg"))
+            .map_err(coded)?;
+        // Thrown already: napi sees the pending exception and leaves it be.
+        return Err(Error::new(
+            Status::PendingException.as_ref().to_string(),
+            message,
+        ));
+    }
+    T::from_unknown(value).map(Some).map_err(coded)
 }
 
 /// The namespace object `ns` of a module's `exports`, made when nothing

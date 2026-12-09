@@ -4,9 +4,11 @@
 //! Phase 3, beside `emit`: [`option_object`] turns one struct into its
 //! `#[napi(object)]` and `to_upstream`, a field supplied by a class instance
 //! (`derived_provider`, `Config::providers`), a template converter, a list
-//! of input enums (`input_list`) or its own JS type (`map_field`).
+//! of input enums (`input_list`) or its own JS type (`map_field`). A struct
+//! borrowing a trait object ([`has_dyn_borrows`]) gets `parts` and its
+//! owners' `attach` instead of `to_upstream`.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 use std::collections::BTreeMap;
 use syn::{Fields, Item, Type};
@@ -92,6 +94,14 @@ fn derived_provider(ty: &Type, vocab: &Vocab) -> Option<(String, &'static str)> 
 /// instance supplies it) or `Config::converters` (a template function
 /// converts it); one with none of these is left out and keeps its default.
 ///
+/// A field borrowing a trait object (`&'a dyn Trait`, [`dyn_trait`]) is
+/// supplied by its providers' `Arc<dyn Trait>`, which the upstream value
+/// cannot hold: the struct then gets `parts(&self) -> Result<(Upstream<'static>,
+/// <Name>Owners), String>`, the value with every other field set and the
+/// `Arc`s apart, and `<Name>Owners::attach(o)` lends them to `o`. Both are
+/// owned, so an async twin builds them on the main thread and attaches on
+/// the worker. Panics on a struct with both such a field and a list one.
+///
 /// `None` when the struct has no `Default`, or a type parameter: a struct
 /// without `Default` becomes a class with a constructor instead (ADR 0001),
 /// which this does not emit. Lifetime parameters become `'static`.
@@ -119,10 +129,18 @@ pub fn option_object(
     // A field borrowing a list JS passes (`&'a [Family<'a>]`) ties the
     // upstream value to the lists it points into: `'s`, not `'static`.
     let lists = has_input_lists(files, ty);
+    assert!(
+        !(lists && has_dyn_borrows(files, ty)),
+        "option object {ty}: a field borrows lists JS passes and another a trait object; \
+         one value cannot both borrow its own lists and be built apart from its owners"
+    );
     let life = if lists { quote!('s) } else { quote!('static) };
     let lifetimes = st.generics.lifetimes().map(|_| life.clone());
-    let upstream = upstream_path(ty, modules, root);
-    let upstream = quote!(#upstream<#(#lifetimes),*>);
+    let path = upstream_path(ty, modules, root);
+    let upstream = quote!(#path<#(#lifetimes),*>);
+    // What `attach` lends the trait objects for.
+    let lifetimes_s = st.generics.lifetimes().map(|_| quote!('s));
+    let upstream_s = quote!(#path<#(#lifetimes_s),*>);
     let (mut list_tys, mut list_inits) = (Vec::new(), Vec::new());
     let name = format_ident!("{ty}");
     let struct_doc = docs(&st.attrs);
@@ -134,6 +152,10 @@ pub fn option_object(
     // A provided field holds the instance for the call: `ClassInstance`
     // borrows it from the JS object, and that needs a lifetime.
     let mut borrows = false;
+    // The `&'a dyn Trait` fields (`has_dyn_borrows`): each owner's field
+    // and how `parts` fills it, and how `attach` lends it.
+    let (mut owners, mut owner_inits, mut owner_names, mut attaches) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let Fields::Named(named) = &st.fields else {
         return None;
     };
@@ -145,43 +167,88 @@ pub fn option_object(
         let name = ident.to_string();
         let fty = ty_str(&f.ty);
         let doc = docs(&f.attrs);
-        // Supplied by a class instance: a provider `Config::providers`
-        // lists, or one derived from the listed classes. An entry with no
-        // `class` only adds its doc to the derived one.
-        let listed = vocab.config.providers.iter().find(|p| p.ty == fty);
-        if let Some(p) = listed {
+        // Supplied by a class instance: every provider `Config::providers`
+        // lists, then those derived from the listed classes. An entry with
+        // no `class` only adds its doc. A field borrowing a trait object
+        // (`&'a dyn Trait`) is keyed by the trait's name, and each provider
+        // yields the `Arc<dyn Trait>` it lends the upstream value.
+        let dyn_tr = dyn_trait(&f.ty);
+        let key = dyn_tr.clone().unwrap_or_else(|| fty.clone());
+        let listed: Vec<&crate::Provider> = vocab
+            .config
+            .providers
+            .iter()
+            .filter(|p| p.ty == key)
+            .collect();
+        for p in &listed {
             crate::used::mark("Config::providers", p.ty);
         }
-        let provider = match listed {
-            Some(p) if !p.class.is_empty() => Some((p.class.to_string(), p.provide)),
-            Some(p) => Some(derived_provider(&f.ty, vocab).unwrap_or_else(|| {
-                panic!(
-                    "Config::providers: `{}` names no class, and no listed class provides it",
-                    p.ty
-                )
-            })),
-            None => derived_provider(&f.ty, vocab),
+        let mut found: Vec<(String, &'static str)> = listed
+            .iter()
+            .filter(|p| !p.class.is_empty())
+            .map(|p| (p.class.to_string(), p.provide))
+            .collect();
+        let derived: Vec<(String, &'static str)> = match &dyn_tr {
+            Some(t) => vocab
+                .dyn_providers
+                .get(t)
+                .into_iter()
+                .flatten()
+                .map(|c| (c.clone(), "v.__ref()?.clone()"))
+                .collect(),
+            None => derived_provider(&f.ty, vocab).into_iter().collect(),
         };
-        if let Some((class, provide)) = provider {
-            let doc_extra = listed.map_or("", |p| p.doc);
-            let class = format_ident!("{class}");
-            let provide: syn::Expr =
-                syn::parse_str(provide).expect("a Config::providers expression");
+        for d in derived {
+            if !found.iter().any(|(c, _)| *c == d.0) {
+                found.push(d);
+            }
+        }
+        if found.is_empty()
+            && let Some(p) = listed.first()
+        {
+            panic!(
+                "Config::providers: `{}` names no class, and no listed class provides it",
+                p.ty
+            );
+        }
+        if !found.is_empty() {
+            let extra: Vec<TokenStream> = listed
+                .iter()
+                .filter(|p| !p.doc.is_empty())
+                .flat_map(|p| {
+                    std::iter::once(String::new()).chain(p.doc.lines().map(|l| format!(" {l}")))
+                })
+                .map(|l| quote!(#[doc = #l]))
+                .collect();
+            let arms: Vec<(Ident, syn::Expr)> = found
+                .iter()
+                .map(|(class, provide)| {
+                    let provide: syn::Expr =
+                        syn::parse_str(provide).expect("a Config::providers expression");
+                    (format_ident!("{class}"), provide)
+                })
+                .collect();
             borrows = true;
-            let extra: Vec<TokenStream> = if doc_extra.is_empty() {
-                Vec::new()
-            } else {
-                std::iter::once(String::new())
-                    .chain(doc_extra.lines().map(|l| format!(" {l}")))
-                    .map(|l| quote!(#[doc = #l]))
-                    .collect()
-            };
-            decls.push(
-                quote! { #(#doc)* #(#extra)* pub #ident: Option<ClassInstance<'a, #class>>, },
-            );
-            assigns.push(
-                quote! { if let Some(v) = &self.#ident { let v = &**v; o.#ident = #provide; } },
-            );
+            let tr = dyn_tr.as_deref().map(|t| upstream_path(t, modules, root));
+            let (jsty, value) = provided(&arms, tr.as_ref());
+            decls.push(quote! { #(#doc)* #(#extra)* pub #ident: Option<#jsty>, });
+            match (&tr, &arms[..]) {
+                (Some(tr), _) => {
+                    owners.push(quote! { #ident: Option<std::sync::Arc<dyn #tr>>, });
+                    owner_inits.push(quote! {
+                        let mut #ident = None;
+                        if let Some(v) = &self.#ident { #ident = Some(#value); }
+                    });
+                    owner_names.push(ident.clone());
+                    attaches.push(quote! { if let Some(v) = &self.#ident { o.#ident = &**v; } });
+                }
+                (None, [(_, provide)]) => assigns.push(
+                    quote! { if let Some(v) = &self.#ident { let v = &**v; o.#ident = #provide; } },
+                ),
+                (None, _) => {
+                    assigns.push(quote! { if let Some(v) = &self.#ident { o.#ident = #value; } })
+                }
+            }
             continue;
         }
         if let Some(c) = vocab.config.converters.iter().find(|c| c.ty == fty) {
@@ -224,7 +291,38 @@ pub fn option_object(
     } else {
         (TokenStream::new(), TokenStream::new())
     };
-    let to_upstream = if lists {
+    let to_upstream = if !owner_names.is_empty() {
+        let owners_id = format_ident!("{ty}Owners");
+        let owners_doc = format!(
+            " What a `{ty}` borrows as trait objects, owned: `parts` makes it, `attach` lends it."
+        );
+        quote! {
+            #[doc = #owners_doc]
+            pub struct #owners_id {
+                #(#owners)*
+            }
+
+            impl #name #anon {
+                #[doc = " The upstream value: `Default`, with what JS provided on top, but for"]
+                #[doc = " the trait objects it borrows, which come apart, owned: `Send` when"]
+                #[doc = " each trait is, so both can cross to a worker thread."]
+                fn parts(&self) -> Result<(#upstream, #owners_id), String> {
+                    let mut o = <#upstream>::default();
+                    #(#assigns)*
+                    #(#owner_inits)*
+                    Ok((o, #owners_id { #(#owner_names,)* }))
+                }
+            }
+
+            impl #owners_id {
+                #[doc = " `o` borrowing the trait objects held here."]
+                fn attach<'s>(&'s self, mut o: #upstream_s) -> #upstream_s {
+                    #(#attaches)*
+                    o
+                }
+            }
+        }
+    } else if lists {
         quote! {
             impl #name #anon {
                 #[doc = " The lists the upstream value borrows, converted from JS's."]
@@ -448,4 +546,273 @@ pub fn has_input_lists(files: &[syn::File], ty: &str) -> bool {
             .any(|f| is_pub(&f.vis) && input_list(files, &f.ty).is_some()),
         _ => false,
     })
+}
+
+/// The trait a field borrows as a trait object, `&'a dyn Trait` (or
+/// `&'a (dyn Trait + 'a)`), by its last segment: what `Config::providers`
+/// keys such a field by. `Send`, `Sync` and lifetimes are not the trait.
+pub(crate) fn dyn_trait(ty: &Type) -> Option<String> {
+    let Type::Reference(r) = ty else {
+        return None;
+    };
+    if r.mutability.is_some() {
+        return None;
+    }
+    let mut elem = &*r.elem;
+    while let Type::Paren(p) = elem {
+        elem = &p.elem;
+    }
+    let Type::TraitObject(t) = elem else {
+        return None;
+    };
+    t.bounds.iter().find_map(|b| match b {
+        syn::TypeParamBound::Trait(t) => t
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .filter(|n| n != "Send" && n != "Sync"),
+        _ => None,
+    })
+}
+
+/// Whether option object `ty` has a public field borrowing a trait object
+/// ([`dyn_trait`]): its upstream value then comes in [`option_object`]'s
+/// `parts`, the owners apart, and `attach` puts them back together.
+pub fn has_dyn_borrows(files: &[syn::File], ty: &str) -> bool {
+    dyn_traits(files, ty).next().is_some()
+}
+
+/// The traits option object `ty`'s public fields borrow as trait objects.
+pub(crate) fn dyn_traits<'f>(
+    files: &'f [syn::File],
+    ty: &'f str,
+) -> impl Iterator<Item = String> + 'f {
+    files
+        .iter()
+        .flat_map(|f| &f.items)
+        .filter_map(move |i| match i {
+            Item::Struct(st) if st.ident == ty && is_pub(&st.vis) => Some(st),
+            _ => None,
+        })
+        .flat_map(|st| &st.fields)
+        .filter(|f| is_pub(&f.vis))
+        .filter_map(|f| dyn_trait(&f.ty))
+}
+
+/// Whether trait `name`, defined in `files`, has `Send` and `Sync` among its
+/// supertraits: a trait object of it may then cross to a worker thread.
+/// `false` for a trait not found there.
+pub(crate) fn send_sync(files: &[syn::File], name: &str) -> bool {
+    files.iter().flat_map(|f| &f.items).any(|i| match i {
+        Item::Trait(t) if t.ident == name => ["Send", "Sync"].iter().all(|want| {
+            t.supertraits.iter().any(|b| {
+                matches!(b, syn::TypeParamBound::Trait(t)
+                    if t.path.segments.last().is_some_and(|s| s.ident == want))
+            })
+        }),
+        _ => false,
+    })
+}
+
+/// A provided field's JS type and the expression of `v` (a `&` to what JS
+/// passed) giving its value: one class's `ClassInstance`, or napi's
+/// `Either` of several (`A | B` in TypeScript), matched. For a trait object
+/// (`dyn_tr`, the trait's path), each provider's value is coerced to the
+/// `Arc<dyn Trait>` the owners hold.
+fn provided(
+    arms: &[(Ident, syn::Expr)],
+    dyn_tr: Option<&TokenStream>,
+) -> (TokenStream, TokenStream) {
+    let value = |provide: &syn::Expr| match dyn_tr {
+        Some(tr) => quote!({ let v = &**v; let __p: std::sync::Arc<dyn #tr> = #provide; __p }),
+        None => quote!({ let v = &**v; #provide }),
+    };
+    if let [(class, provide)] = arms {
+        return (quote!(ClassInstance<'a, #class>), value(provide));
+    }
+    assert!(
+        arms.len() <= 26,
+        "an option field with more providers than napi's `Either26`"
+    );
+    let either = match arms.len() {
+        2 => format_ident!("Either"),
+        n => format_ident!("Either{n}"),
+    };
+    let classes = arms.iter().map(|(c, _)| c);
+    let matched = arms.iter().enumerate().map(|(i, (_, provide))| {
+        let variant = format_ident!("{}", char::from(b'A' + i as u8));
+        let value = value(provide);
+        quote!(#either::#variant(v) => #value,)
+    });
+    (
+        quote!(#either<#(ClassInstance<'a, #classes>),*>),
+        quote!(match v { #(#matched)* }),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &str = "
+        pub trait Speller: Send + Sync {}
+        pub trait Loose {}
+        pub struct Lookup<'a> {
+            pub speller: &'a dyn Speller,
+            pub min_len: u32,
+        }
+        impl Default for Lookup<'_> { fn default() -> Self { todo!() } }
+        pub enum Tag<'a> { Named(&'a str), Any }
+        pub struct Both<'a> {
+            pub speller: &'a dyn Speller,
+            pub tags: &'a [Tag<'a>],
+        }
+        impl Default for Both<'_> { fn default() -> Self { todo!() } }
+        #[derive(Default)] pub struct Plain { pub n: u32 }
+    ";
+
+    fn files() -> Vec<syn::File> {
+        vec![syn::parse_str(FIXTURE).unwrap()]
+    }
+
+    /// `Upper` and `Dictionary` implement `Speller` (`Vocab::dyn_providers`),
+    /// beside whatever `config` lists.
+    fn vocab(config: Config) -> Vocab {
+        Vocab {
+            dyn_providers: BTreeMap::from([(
+                "Speller".to_string(),
+                vec!["Upper".to_string(), "Dictionary".to_string()],
+            )]),
+            config,
+            ..Vocab::default()
+        }
+    }
+
+    fn emit(ty: &str, vocab: &Vocab) -> String {
+        let files = files();
+        let code = option_object(&files, ty, vocab, &BTreeMap::new(), &quote!(toy), &[])
+            .expect("an option object")
+            .code;
+        flat(code)
+    }
+
+    /// `ts` with no whitespace (which `quote` puts between `>` and `>` or
+    /// not) and no comma after a block or before a closing one (which
+    /// rustfmt drops from the expected tokens, written in `quote!`).
+    fn flat(ts: TokenStream) -> String {
+        let s: String = ts.to_string().split_whitespace().collect();
+        s.replace("},", "}").replace(",}", "}").replace(",)", ")")
+    }
+
+    #[test]
+    fn a_trait_object_field_is_read_by_its_trait() {
+        for (ty, want) in [
+            ("&'a dyn Speller", Some("Speller")),
+            ("&'a (dyn Speller + 'a)", Some("Speller")),
+            ("&'a dyn toy::Speller", Some("Speller")),
+            ("&'a (dyn Send + Speller)", Some("Speller")),
+            ("&'a mut dyn Speller", None),
+            ("Box<dyn Speller>", None),
+            ("&'a Speller", None),
+        ] {
+            let ty: Type = syn::parse_str(ty).unwrap();
+            assert_eq!(dyn_trait(&ty).as_deref(), want, "{}", quote!(#ty));
+        }
+        let files = files();
+        assert!(has_dyn_borrows(&files, "Lookup"));
+        assert!(!has_dyn_borrows(&files, "Plain"));
+        assert!(send_sync(&files, "Speller"));
+        assert!(!send_sync(&files, "Loose"));
+        assert!(!send_sync(&files, "Missing"));
+    }
+
+    /// A `&'a dyn Trait` field: the upstream value comes apart from the
+    /// `Arc<dyn Trait>` owners (`parts`), which lend it back (`attach`);
+    /// every other field is set as `to_upstream` sets it. Two providers are
+    /// napi's `Either`, matched.
+    #[test]
+    fn a_trait_object_field_comes_apart_from_its_owners() {
+        let code = emit("Lookup", &vocab(Config::EMPTY));
+        let want = [
+            quote!(pub speller: Option<Either<ClassInstance<'a, Upper>, ClassInstance<'a, Dictionary>>>,),
+            quote!(
+                pub struct LookupOwners {
+                    speller: Option<std::sync::Arc<dyn toy::Speller>>,
+                }
+            ),
+            quote!(
+                fn parts(&self) -> Result<(toy::Lookup<'static>, LookupOwners), String> {
+                    let mut o = <toy::Lookup<'static>>::default();
+                    if let Some(v) = self.min_len {
+                        o.min_len = napi_support::int::<u32>("minLen", v)?;
+                    }
+                    let mut speller = None;
+                    if let Some(v) = &self.speller {
+                        speller = Some(match v {
+                            Either::A(v) => {
+                                let v = &**v;
+                                let __p: std::sync::Arc<dyn toy::Speller> = v.__ref()?.clone();
+                                __p
+                            }
+                            Either::B(v) => {
+                                let v = &**v;
+                                let __p: std::sync::Arc<dyn toy::Speller> = v.__ref()?.clone();
+                                __p
+                            }
+                        });
+                    }
+                    Ok((o, LookupOwners { speller }))
+                }
+            ),
+            quote!(
+                fn attach<'s>(&'s self, mut o: toy::Lookup<'s>) -> toy::Lookup<'s> {
+                    if let Some(v) = &self.speller {
+                        o.speller = &**v;
+                    }
+                    o
+                }
+            ),
+        ];
+        for w in want {
+            assert!(code.contains(&flat(w.clone())), "missing {w}\nin {code}");
+        }
+        assert!(!code.contains("to_upstream"), "{code}");
+    }
+
+    /// A listed provider comes first, the derived ones after it: three is
+    /// `Either3`. One alone is its `ClassInstance`.
+    #[test]
+    fn a_listed_provider_joins_the_derived_ones() {
+        let config = Config {
+            providers: &[crate::Provider {
+                ty: "Speller",
+                class: "HandQuiet",
+                provide: "v.speller()?",
+                doc: "",
+            }],
+            ..Config::EMPTY
+        };
+        let code = emit("Lookup", &vocab(config));
+        let field = quote!(pub speller: Option<Either3<ClassInstance<'a, HandQuiet>, ClassInstance<'a, Upper>, ClassInstance<'a, Dictionary>>>,);
+        assert!(code.contains(&flat(field)), "{code}");
+        let arm = quote!(Either3::A(v) => { let v = &**v; let __p: std::sync::Arc<dyn toy::Speller> = v.speller()?; __p });
+        assert!(code.contains(&flat(arm)), "{code}");
+
+        let one = Vocab {
+            dyn_providers: BTreeMap::from([("Speller".to_string(), vec!["Upper".to_string()])]),
+            ..Vocab::default()
+        };
+        let code = emit("Lookup", &one);
+        let field = quote!(pub speller: Option<ClassInstance<'a, Upper>>,);
+        assert!(code.contains(&flat(field)), "{code}");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "option object Both: a field borrows lists JS passes and another a trait object"
+    )]
+    fn lists_and_a_trait_object_in_one_struct_fail() {
+        emit("Both", &vocab(Config::EMPTY));
+    }
 }

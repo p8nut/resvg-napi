@@ -5831,13 +5831,14 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn from_data_async(
         data: Uint8Array,
-        opt: Option<UsvgOptions>,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<Unknown>,
         env: Env,
         #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
             napi_support::Signal,
         >,
     ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
         let __data = data.to_vec();
+        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromDataAsync", opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
         napi_support::spawn(
             env,
@@ -5915,12 +5916,13 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn from_str_async(
         text: String,
-        opt: Option<UsvgOptions>,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<Unknown>,
         env: Env,
         #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
             napi_support::Signal,
         >,
     ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
+        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromStrAsync", opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
         napi_support::spawn(
             env,
@@ -6109,12 +6111,14 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn to_string_async(
         &self,
-        opt: Option<UsvgWriteOptions>,
+        #[napi(ts_arg_type = "usvg.WriteOptions | undefined | null")] opt: Option<Unknown>,
         env: Env,
         #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
             napi_support::Signal,
         >,
     ) -> Result<PromiseRaw<'static, String>, String> {
+        let opt: Option<UsvgWriteOptions> =
+            napi_support::options(&env, "usvg.Tree.toStringAsync", opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
         let __self = self.__ref()?.clone();
         napi_support::spawn(

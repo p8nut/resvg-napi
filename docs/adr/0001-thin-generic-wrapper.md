@@ -21,8 +21,9 @@ generator could one day bind another crate.
 
 ### The API mirrors the crates
 
-- One namespace per crate: `usvg`, `resvg`, `fontdb`, `tiny_skia`. Rust names
-  in camelCase.
+- One namespace per crate: `usvg`, `resvg`, `fontdb`, `tiny_skia` (later
+  `svgtypes`, ADR 0002 Q33, and `filtra_types`, which usvg 0.51 re-exports).
+  Rust names in camelCase.
 - The shapes follow Rust. For example, parsing is
   `usvg.Tree.fromData(data, options)`, and rendering is
   `resvg.render(tree, transform, pixmap)` on a `tiny_skia.Pixmap`, then
@@ -41,7 +42,9 @@ generator could one day bind another crate.
 - A helper moves to Rust only when one of these forces it:
   - a measured number of JS↔Rust crossings, for example walking a large tree
     getter by getter;
-  - a `Send + Sync` callback, such as usvg's image and font resolvers.
+  - a `Send + Sync` callback, such as usvg's image and font resolvers (since
+    usvg 0.51, the font resolver is a `dyn FontResolver` trait object, which
+    a mirrored `usvg.FontdbResolver` can also provide: ADR 0002 Q26, Q36).
   
   That Rust lives in a separate module that is clearly resvg-specific. It is
   never part of the generic code.

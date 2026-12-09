@@ -33,6 +33,7 @@ run before either exists) and writes the files.
 | `crates/napi-gen/src/generate.rs` | the pipeline: the passes, their order, the fixpoints, the generic assertions, and writing `src/lib.rs` and `dts-header.d.ts`. Returns the report for a build script to assert on |
 | `crates/napi-gen/src/sources.rs` | finding and parsing upstream: env override, then a workspace member (a path dependency), then the cargo registry at the version the workspace's `Cargo.lock` names |
 | `crates/napi-gen/src/generic.rs` | the generic types `Config::instantiate` lists, read as their one instantiation as the sources are parsed, and their arguments added where the generated code names them |
+| `crates/napi-gen/src/qualify.rs` | a re-exported crate's names that clash with another crate's, keyed by module (`fx::Color`) as its sources are read (below) |
 | `crates/napi-gen/src/shape.rs` | `Shape`: a type's outermost constructor (reference, `Option`, list, `Arc`, `Result`, path...) read once from `syn`, which every phase asks instead of peeling type strings |
 | `crates/napi-gen/src/vocab.rs` | what a Rust type means on the JS side — newtypes, aliases, `Deref` chains, payload enums, naming. Answers questions, emits nothing |
 | `crates/napi-gen/src/emit.rs` | turning those answers into tokens napi can expand: data types, unions, input enums, the namespaces, the prelude every generated file starts with |
@@ -93,7 +94,9 @@ rule's three shapes: `Tally::pairs` (`Vec<(String, u32)>`), `Vec2::parts`
 iterates (`Config::iterated`), a union whose `Line(Vec2, Vec2)` carries a
 tuple of plain-data classes, and generic types: a `Bag<T>` of `Slot<T>`s
 each holding a `Piece<T>`, read as holding `Gem`s, and a `Pouch` that derefs
-to a `Bag<Gem>` (`Config::instantiate`).
+to a `Bag<Gem>` (`Config::instantiate`), a `Lookup` option struct whose
+`&dyn Speller` field takes a listed or a derived provider, and `toy_fx`,
+re-exported as `toy::fx`, whose `Color` clashes with the toy's.
 `toy-napi` binds it
 with the same pipeline, `napi_gen::generate::generate`, through its own
 `Config` and a template a few lines long in its `build.rs`, which then asserts
@@ -246,15 +249,16 @@ the generator hooks that served only it (`shapes`, `size_new`,
 
 An upstream option struct is a plain object on the namespaced surface
 ([ADR 0001](docs/adr/0001-thin-generic-wrapper.md)): `usvg.Options`,
-`usvg.WriteOptions`. A struct with `Default` that a listed member takes by
+`usvg.Resolvers`, `usvg.WriteOptions`. A struct with `Default` that a listed member takes by
 `&` is one (`Tree::from_data(&Options)`), and `Config::option_objects` lists
 any other; then `napi_gen::option::option_object` makes each one an input-only
 `#[napi(object, object_to_js = false)]` with every field optional, plus a
 `to_upstream(&self) -> Result<Upstream>` that starts from upstream's
 `Default` and overrides only the fields JS provided. A field left out, or
 `undefined`, keeps the default, whatever upstream says it is: for `usvg.Options`
-that is an empty font database, Times New Roman and the default resolvers, as in
-Rust (ADR 0002, Q27). A listed struct without `Default` is reported and left
+that is Times New Roman at 96 dpi, and for `usvg.Resolvers` usvg's default
+image resolver and no font resolver at all, so text renders nothing, as in
+Rust (ADR 0002, Q26, Q27). A listed struct without `Default` is reported and left
 out: it is to become a class with a constructor. A field maps by its type
 (numbers, strings, string lists, enums, paths), or through one of three
 hooks:
@@ -293,6 +297,7 @@ hooks:
   (below) fails the build, and so does a twin over a trait that is not
   `Send + Sync`. The toy's `toy.Lookup.speller`, a `&dyn Speller`, takes a
   `hand.Quiet` (listed), a `toy.Upper` or a `toy.Dictionary` (derived).
+  Why not `take()` or a leak: [ADR 0002, Q36](docs/adr/0002-api-details.md).
 - **Converters** (`Config::converters`): "a field of type `T` takes the JS
   type `J`, converted by the template function `f`". For a type the generator
   cannot read, such as xmlwriter's `Indent`, a payload enum of a crate it does not
@@ -328,13 +333,15 @@ reads it beside the generated file so its classes get `[Symbol.dispose]` and
 - `guard.FontResolver(db?)`, a provider of `usvg.Resolvers.font`: it owns
   the `fontdb.Database` (an empty one left out), notes the named families it
   lacks, and delegates selection and loading to usvg's `FontdbResolver`;
-  `misses()`. The faces it loads are cached per database, shared by every
-  resolver of that database and dropped with it (a weak-keyed list).
+  `misses()`. The font files it loads are shared through a cache keyed by
+  path that holds them weakly: a file a tree uses is read once, whatever the
+  database or resolver asking, and freed with the last tree using it.
 - the functions both are built on (`href_resolver`, `Noting`, `Misses`,
   `image_map`).
 
-A provider makes a fresh usvg resolver per parse, sharing the instance's
-images and misses (`Arc`s): an async twin moves it to the worker, and what
+A provider makes a fresh usvg resolver per parse (the font resolver one
+`Arc<dyn FontResolver>`, lent to each parse: ADR 0002, Q36), sharing the
+instance's images and misses (`Arc`s): an async twin moves it to the worker, and what
 the worker notes is read on the main thread after the promise settles. One
 instance per parse is the rule; one reused, even concurrently, lists the
 misses of every parse it served.
@@ -460,7 +467,8 @@ Q34):
   `R`, or the `X` of a type parameter `R: Into<X>`, converted before the
   call and moved into `move || v` (`new toy.Dictionary(words)` for
   `Dictionary::new(load: impl FnOnce() -> W)`, `W: Into<Arc<Words>>`).
-  Laziness is lost: JS built the value already.
+  Laziness is lost: JS built the value already, and a copy-on-write value
+  is a snapshot (ADR 0002, Q37).
 - **Conversions** come from Rust's traits, one direction each and with
   nothing reported when the other is missing (Q34): `FromStr` gives a static
   `fromStr(s)` that throws, `Display` gives `toString()`. A class whose fields
@@ -682,6 +690,9 @@ methods, payload enums, data types and `Deref` chains map as usual, under the
 type's own name (`toy.Bag`, no arguments in a JS name). The generated code
 still needs the arguments: every path naming an instantiated definition gets
 them, `toy::Bag::<toy::Gem>`, valid in a type, an expression and a pattern.
+The root reads `filtra_types`' `Filter`, `Node` and `Primitive` this way,
+with `I = usvg::Group` ([ADR 0002](docs/adr/0002-api-details.md), "Other
+rules of the 0.51 port").
 
 One instantiation per type. An `impl` for another (`impl Bag<u8>`) is
 dropped, and a member naming another (`map<U>(self, ..) -> Bag<U>`) keeps
@@ -715,10 +726,14 @@ a `Vec` of payload enums is a list of unions; an `Option<&T>` getter of an
 owned, non-class type returns a copy or `null`; a borrowed `Clone` class held
 behind an `Arc` is returned as a copy; an `Option` of an integer, a `bool`
 or a tuple of mapped values (`Option<(f32, f32)>`, `[number, number]`) is
-optional; a shared class's (`Arc`-held) public fields of plain types are
+optional, and a field of an object type deriving `Copy`, optional or not, is
+copied, not cloned (`fx.Link.rate`, an `Option<fx::FxRate>`, as
+`clippy::clone_on_copy` wants); a shared class's (`Arc`-held) public fields of plain types are
 read-only getters (`usvg.FontData.index`). Only the names `qualify` keyed
 keep a prefix-like ident (`fx.FxRate` stays `FxRate`), and a name a crate
-file imports from elsewhere (`use other::Color;`) is not rewritten.
+file imports from elsewhere (`use other::Color;`) is not rewritten. The
+decisions behind them: [ADR 0002](docs/adr/0002-api-details.md), "Other
+rules of the 0.51 port".
 `scripts/dts-aliases.mts` also declares `private constructor()` in every
 class with none, so TypeScript refuses `new usvg.FontKey()` as napi does.
 

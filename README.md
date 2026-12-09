@@ -354,7 +354,8 @@ A face is named by its `fontdb.ID` (`face.id`): `db.face(id)`,
 `db.query({ families: [{ type: 'name', value: 'IBM Plex Sans' }], weight: fontdb.Weight.BOLD })`
 returns the best match's `ID`, `familyName(family)` resolves a generic family,
 and `loadFontSource({ type: 'binary', bytes })` loads and returns the new
-`ID`s. A rendered glyph's `font` is the `ID` of the face that drew it.
+`ID`s. A rendered glyph's `font` is not an `ID` but the resolver's
+`usvg.FontKey` (above).
 `pushFaceInfo(info)` adds a face with metadata of your own, unparsed: `info`
 is a `fontdb.FaceInfoObject`, a face's fields as a plain object (`source` as
 `loadFontSource` takes it, `families` never empty), so a face from `faces()`
@@ -590,6 +591,33 @@ fell back to `wasm32-wasi` — where `loadSystemFonts()` finds nothing — from
 one running the native addon, and reports what `NAPI_RS_NATIVE_LIBRARY_PATH`
 resolved to when it is set, since the loader adopts the override's own target
 rather than claiming `'native'`.
+
+## Upgrading from 0.15
+
+0.16 is resvg 0.51, which moved the resolvers and the font database out of
+the parse options and the filter graph into a crate of its own.
+
+- `usvg.Options`' `fontdb`, `imageHrefResolver` and `fontResolver` are gone.
+  The resolvers are the parse's third argument, `usvg.Resolvers`
+  (`{ imageHref, font }`), and the database belongs to the font resolver:
+  `usvg.Tree.fromStr(svg, opts, { font: new usvg.FontdbResolver(db) })`, or
+  `new guard.FontResolver(db)` to collect the misses. With no font resolver,
+  text does not render, as with no database before.
+- `new guard.FontResolver()` takes the database: `new guard.FontResolver(db)`.
+- A glyph's `font` is a `usvg.FontKey`, not a `fontdb.ID`. Its bytes are
+  `tree.font(glyph.font)?.asBytes()`.
+- The filter types (`usvg.filter.Primitive`, the `Kind*`, `FilterImage`...)
+  are `filtra_types.*`, and `filter.primitives()` is `filter.nodes()`, a
+  list of `filtra_types.Node` (`primitive`, `inputs`, `subregion`...).
+- The async parses take the signal last, after the resolvers:
+  `fromStrAsync(svg, opts, resolvers, signal)`. A signal in the resolvers'
+  place throws a `TypeError`.
+- The helpers' signatures are the same, but their `fontdb` option is gone:
+  passing it throws a `TypeError`. Pass `fonts` (a `fontdb.Database`).
+- `usvg.Tree.fontdb()` is gone, with no replacement: read fonts through
+  `tree.font(key)`. `usvg.FilterImage` and its `root` are gone with
+  upstream's `filter::Image`: an `feImage` primitive is
+  `{ type: 'image', value }`, `value` the `usvg.Group` it draws.
 
 ## Upgrading from 0.12
 

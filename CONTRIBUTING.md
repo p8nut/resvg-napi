@@ -32,6 +32,7 @@ run before either exists) and writes the files.
 |---|---|
 | `crates/napi-gen/src/generate.rs` | the pipeline: the passes, their order, the fixpoints, the generic assertions, and writing `src/lib.rs` and `dts-header.d.ts`. Returns the report for a build script to assert on |
 | `crates/napi-gen/src/sources.rs` | finding and parsing upstream: env override, then a workspace member (a path dependency), then the cargo registry at the version the workspace's `Cargo.lock` names |
+| `crates/napi-gen/src/generic.rs` | the generic types `Config::instantiate` lists, read as their one instantiation as the sources are parsed, and their arguments added where the generated code names them |
 | `crates/napi-gen/src/shape.rs` | `Shape`: a type's outermost constructor (reference, `Option`, list, `Arc`, `Result`, path...) read once from `syn`, which every phase asks instead of peeling type strings |
 | `crates/napi-gen/src/vocab.rs` | what a Rust type means on the JS side — newtypes, aliases, `Deref` chains, payload enums, naming. Answers questions, emits nothing |
 | `crates/napi-gen/src/emit.rs` | turning those answers into tokens napi can expand: data types, unions, input enums, the namespaces, the prelude every generated file starts with |
@@ -72,7 +73,8 @@ option-object hooks (`index_bounded`, `option_objects`, `providers`,
 `converters`, below), the class and function allowlists (`classes`,
 `functions`, `views`, below), the types borrowed from an owner
 (`projections`, below), the types seen as what they iterate (`iterated`,
-below), and the members given an async twin (`asynchronous`, below). A
+below), the members given an async twin (`asynchronous`, below), and the
+generic types read as one instantiation (`instantiate`, below). A
 comment that needs an example uses the toy crate's names, or none.
 
 `crates/toy` and `crates/toy-napi` show that this holds. `toy` is a tiny
@@ -89,7 +91,9 @@ the two and the free functions `count` and `visit` that take one,
 rule's three shapes: `Tally::pairs` (`Vec<(String, u32)>`), `Vec2::parts`
 (`(f32, f32)`) and the `Trail` a scene hands out, seen as the `Step`s it
 iterates (`Config::iterated`), a union whose `Line(Vec2, Vec2)` carries a
-tuple of plain-data classes.
+tuple of plain-data classes, and generic types: a `Bag<T>` of `Slot<T>`s
+each holding a `Piece<T>`, read as holding `Gem`s, and a `Pouch` that derefs
+to a `Bag<Gem>` (`Config::instantiate`).
 `toy-napi` binds it
 with the same pipeline, `napi_gen::generate::generate`, through its own
 `Config` and a template a few lines long in its `build.rs`, which then asserts
@@ -658,6 +662,32 @@ tree's tables (`tree.clipPaths()`) or from what refers to them
 `root()` is a `usvg.Group` of the same tree. The toy tests the rules on its
 `Scene` (a tree of `Layer`s and `Dot`s, and a table of `Arc<Dot>`),
 including that a node outlives its owner's JS object.
+
+### Generic types
+
+The phases know no type parameter: a generic struct or enum is left out, and
+a type with arguments (`Bag<Gem>`) has no registry key. `Config::instantiate`
+lists the generic types to read anyway, each as one instantiation:
+`Instantiate { ty: "Bag", params: &[("T", "toy::Gem")] }`, every type
+parameter in the definition's order, each as the generated code spells its
+type. `napi_gen::generic` rewrites the parsed sources once, before anything
+reads them: `Bag<T>`'s fields and variants with `Gem` for `T`, its `impl<T>
+Bag<T>` blocks the same, its `impl Bag<Gem>` blocks kept as they are, and
+every `Bag<Gem>` named anywhere (a field, a return, a `Deref` target, in any
+crate read) as plain `Bag`. From there it is a type like any other: fields,
+methods, payload enums, data types and `Deref` chains map as usual, under the
+type's own name (`toy.Bag`, no arguments in a JS name). The generated code
+still needs the arguments: every path naming an instantiated definition gets
+them, `toy::Bag::<toy::Gem>`, valid in a type, an expression and a pattern.
+
+One instantiation per type. An `impl` for another (`impl Bag<u8>`) is
+dropped, and a member naming another (`map<U>(self, ..) -> Bag<U>`) keeps
+its arguments, so nothing maps it and the report says why. The bounds on a
+parameter are not checked: the generated code does not compile when the type
+does not meet them. A listed type with a parameter left out, or out of
+order, fails the build, and so does an entry matching no generic type. The
+toy tests it on `Bag`, `Slot`, `Piece` and the `Pouch` that derefs to a
+`Bag<Gem>`.
 
 ### Async twins
 

@@ -98,6 +98,7 @@ impl Drop for Record {
 ///   binding crate), so this does not depend on the target built.
 /// - `views`: an argument takes the view.
 /// - `asynchronous`: a member or function with a JS form is listed.
+/// - `instantiate`: a parsed crate has a generic struct or enum so named.
 ///
 /// [`Provider::DOC`]: crate::Provider::DOC
 pub fn unused(config: &Config, used: &Used) -> Vec<String> {
@@ -105,7 +106,7 @@ pub fn unused(config: &Config, used: &Used) -> Vec<String> {
         l.iter().map(|(a, b)| format!("{a}{sep}{b}")).collect()
     };
     let names = |l: &[&str]| -> Vec<String> { l.iter().map(|s| s.to_string()).collect() };
-    let lists: [(&'static str, Vec<String>); 12] = [
+    let lists: [(&'static str, Vec<String>); 13] = [
         (
             "Crate::modules",
             config
@@ -147,6 +148,14 @@ pub fn unused(config: &Config, used: &Used) -> Vec<String> {
             config.views.iter().map(|v| v.ty.to_string()).collect(),
         ),
         ("Config::asynchronous", pairs(config.asynchronous, "::")),
+        (
+            "Config::instantiate",
+            config
+                .instantiate
+                .iter()
+                .map(|i| i.ty.to_string())
+                .collect(),
+        ),
     ];
     lists
         .into_iter()
@@ -174,7 +183,7 @@ pub fn assert_all_used(config: &Config, used: &Used) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Crate, Provider};
+    use crate::{Crate, Instantiate, Provider};
 
     const CONFIG: Config = Config {
         crates: &[Crate {
@@ -190,6 +199,10 @@ mod tests {
         }],
         features: &[("std", "true"), ("text", "true")],
         asynchronous: &[("a", "Tree::parse")],
+        instantiate: &[Instantiate {
+            ty: "Filter",
+            params: &[("I", "a::Group")],
+        }],
         ..Config::EMPTY
     };
 
@@ -201,6 +214,7 @@ mod tests {
         assert!(contains("Config::features", &["std", "text"], "std"));
         assert!(contains("Config::features", &["std", "text"], "text"));
         mark("Config::asynchronous", "a::Tree::parse");
+        mark("Config::instantiate", "Filter");
         let used = run.finish();
         assert_eq!(unused(&CONFIG, &used), Vec::<String>::new());
     }
@@ -219,6 +233,7 @@ mod tests {
                 "Config::providers: FontResolver<'a> matched nothing",
                 "Config::features: text matched nothing",
                 "Config::asynchronous: a::Tree::parse matched nothing",
+                "Config::instantiate: Filter matched nothing",
             ]
         );
     }

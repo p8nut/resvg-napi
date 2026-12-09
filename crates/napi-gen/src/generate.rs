@@ -26,6 +26,7 @@ use syn::Item;
 
 use crate::class::{Classes, Source as ClassSource};
 use crate::emit::*;
+use crate::generic::{Spelled, instantiate, spell};
 use crate::option::{index_bounds, option_object};
 use crate::shape::*;
 use crate::sources::*;
@@ -77,6 +78,9 @@ struct Discovered {
     scopes: Vec<Scope>,
     root: TokenStream,
     root_str: &'static str,
+    /// Where the generated code reaches its instantiated generic types
+    /// (`Config::instantiate`).
+    spelled: Vec<Spelled>,
 }
 
 /// One [`Role::Classes`] crate: its packages read as one source.
@@ -94,6 +98,9 @@ struct ClassCrate {
     /// types read through its type aliases: emitted as a discovered crate's
     /// are (`emit::constants`).
     consts: Vec<(String, String, syn::ItemConst)>,
+    /// Where the generated code reaches its instantiated generic types
+    /// (`Config::instantiate`).
+    spelled: Vec<Spelled>,
 }
 
 /// A source of classes and functions inside a discovered crate: its root
@@ -259,6 +266,17 @@ pub fn generate(config: &Config, head: TokenStream, tail: TokenStream) -> Output
     // An entry that matched nothing is upstream moving, or a typo: loud,
     // before anything is written.
     crate::used::assert_all_used(&written, &run.finish());
+    // The instantiated generic types, with their arguments where the
+    // generated code names them.
+    let spelled: Vec<&Spelled> = found
+        .sources
+        .iter()
+        .flat_map(|s| &s.spelled)
+        .chain(extra_crates.iter().flat_map(|c| &c.spelled))
+        .collect();
+    for code in surface.0.values_mut() {
+        *code = spell(std::mem::take(code), &spelled);
+    }
     assemble(
         &config,
         &manifest,
@@ -301,7 +319,13 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
             for name in inline_reexported_enums(&mut all, &mut load) {
                 say!(log, "{} re-exports enum {name}: read as its own", c.root);
             }
+            // Its generic types listed, as their instantiation.
+            let generic = instantiate(
+                &mut all.iter_mut().map(|(_, f)| f).collect::<Vec<_>>(),
+                config,
+            );
             let tree = ModTree::load(&dir, &all);
+            let spelled = spelled(config, c.root, &tree, &all, generic);
             // A module with a namespace of its own (`Crate::modules`) is a
             // class source of its own, and not walked: its listed classes,
             // functions and constants are emitted, nothing is discovered in
@@ -359,6 +383,7 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
                     .parse()
                     .expect("a Config::crates root that is a path"),
                 root_str: c.root,
+                spelled,
             }
         })
         .collect();
@@ -407,6 +432,25 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
     }
 }
 
+/// Where the generated code reaches each generic type [`instantiate`]
+/// found in `all` (by index, with its name): `root`, then the namespace its
+/// file exports into. One no export reaches is never named.
+fn spelled(
+    config: &Config,
+    root: &str,
+    tree: &ModTree,
+    all: &[(PathBuf, syn::File)],
+    found: Vec<(usize, String)>,
+) -> Vec<Spelled> {
+    found
+        .into_iter()
+        .filter_map(|(i, name)| {
+            let ns = tree.file_ns.get(&all[i].0)?;
+            Some(Spelled::new(config, root, ns, &name))
+        })
+        .collect()
+}
+
 /// The crates read for their classes alone (`Role::Classes`), each read as
 /// one source. The crate root's files are where its free functions are.
 fn class_crates(config: &Config, locked: &BTreeMap<String, Vec<String>>) -> Vec<ClassCrate> {
@@ -416,10 +460,16 @@ fn class_crates(config: &Config, locked: &BTreeMap<String, Vec<String>>) -> Vec<
             let (mut files, mut lib, mut modules) = (Vec::new(), Vec::new(), BTreeMap::new());
             let mut exported = BTreeSet::new();
             let mut consts = Vec::new();
+            let mut spelled_at = Vec::new();
             for (i, pkg) in c.pkgs.iter().enumerate() {
                 let dir = locate(pkg, "lib.rs", locked);
-                let all = parse_crate(&dir);
+                let mut all = parse_crate(&dir);
+                let generic = instantiate(
+                    &mut all.iter_mut().map(|(_, f)| f).collect::<Vec<_>>(),
+                    config,
+                );
                 let tree = ModTree::load(&dir, &all);
+                spelled_at.extend(spelled(config, c.root, &tree, &all, generic));
                 for (path, file) in tree.public_view(&all, &dir) {
                     if path == dir.join("lib.rs") && lib.is_empty() {
                         exported.extend(reexported_names(&file));
@@ -455,6 +505,7 @@ fn class_crates(config: &Config, locked: &BTreeMap<String, Vec<String>>) -> Vec<
                 root: c.root,
                 exported,
                 consts,
+                spelled: spelled_at,
             }
         })
         .collect()
@@ -660,7 +711,12 @@ fn vocabulary(
                 .iter()
                 .flat_map(|p| parse_crate(&locate(p, "lib.rs", locked)))
                 .map(|(_, f)| f)
-                .collect();
+                .collect::<Vec<_>>();
+            let mut files = files;
+            // Read through its instantiations too. ponytail: not through its
+            // module tree, so the generated code reaches its generic types
+            // by the crate that re-exports them, which is not spelled.
+            instantiate(&mut files.iter_mut().collect::<Vec<_>>(), config);
             (files, c.root)
         })
         .collect();

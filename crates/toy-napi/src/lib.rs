@@ -204,6 +204,11 @@ pub struct ToyOrigin {
 pub struct ToyStamp {
     inner: napi_support::Slot<std::sync::Arc<toy::Stamp>>,
 }
+#[doc = " Read-only handle on a `toy::Pouch`."]
+#[napi(js_name = "Pouch", namespace = "toy")]
+pub struct ToyPouch {
+    inner: napi_support::Slot<std::sync::Arc<toy::Pouch>>,
+}
 #[doc = " Read-only handle on a `toy::Album`."]
 #[napi(js_name = "Album", namespace = "toy")]
 pub struct ToyAlbum {
@@ -261,6 +266,14 @@ pub struct ToyScene {
 #[napi(js_name = "Words", namespace = "toy")]
 pub struct ToyWords {
     inner: napi_support::Slot<std::sync::Arc<toy::Words>>,
+}
+#[doc = " Pieces, each with a weight, generic over what a held piece is."]
+#[doc = ""]
+#[doc = " A `toy::Bag`, owned. A method that consumes it in Rust leaves this"]
+#[doc = " instance spent: every later call throws."]
+#[napi(js_name = "Bag", namespace = "toy")]
+pub struct ToyBag {
+    inner: napi_support::Slot<toy::Bag<toy::Gem>>,
 }
 #[doc = " A named list of items."]
 #[doc = ""]
@@ -348,12 +361,46 @@ pub struct ToyEntry {
 pub struct ToyFrame {
     inner: napi_support::Slot<napi_support::Projection<toy::Frame>>,
 }
+#[doc = " Plain view of a `Gem`."]
+#[napi(object, js_name = "Gem", namespace = "toy")]
+#[derive(Clone)]
+pub struct ToyGem {
+    pub carats: u32,
+}
 #[doc = " Plain view of a `Point`."]
 #[napi(object, js_name = "Point", namespace = "toy")]
 #[derive(Clone)]
 pub struct ToyPoint {
     pub x: f64,
     pub y: f64,
+}
+#[doc = " `Piece::Held`."]
+#[napi(object, js_name = "PieceHeld", namespace = "toy")]
+#[derive(Clone)]
+pub struct ToyPieceHeld {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'held'")]
+    pub r#type: String,
+    pub value: ToyGem,
+}
+#[doc = " `Piece::Pebble`."]
+#[napi(object, js_name = "PiecePebble", namespace = "toy")]
+#[derive(Clone)]
+pub struct ToyPiecePebble {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'pebble'")]
+    pub r#type: String,
+    pub value: u32,
+}
+#[doc = " Any variant of `Piece`."]
+#[napi(js_name = "Piece", namespace = "toy")]
+pub type ToyPieceUnion = Either<ToyPiecePebble, ToyPieceHeld>;
+#[doc = " Plain view of a `Slot`."]
+#[napi(object, js_name = "Slot", namespace = "toy")]
+#[derive(Clone)]
+pub struct ToySlot {
+    pub piece: ToyPieceUnion,
+    pub weight: f64,
 }
 #[doc = " The payload-free variants of `Content`."]
 #[napi(object, js_name = "ContentPlain", namespace = "toy")]
@@ -794,6 +841,48 @@ impl ToyStamp {
     pub fn size(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Stamp")?;
         Ok(f64::from((*__inner).size()))
+    }
+}
+impl ToyPouch {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<toy::Pouch>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyPouch {
+    #[napi]
+    pub fn owner(&self) -> Result<String, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok((*__inner).owner().to_string())
+    }
+    #[napi]
+    pub fn label(&self) -> Result<String, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok((*__inner).label().to_string())
+    }
+    #[napi]
+    pub fn slots(&self) -> Result<Vec<ToySlot>, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok((*__inner).slots().iter().map(ToySlot::from).collect())
+    }
+    #[napi]
+    pub fn len(&self) -> Result<u32, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok(u32::try_from((*__inner).len()).unwrap_or(u32::MAX))
+    }
+    #[napi]
+    pub fn is_empty(&self) -> Result<bool, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok((*__inner).is_empty())
+    }
+    #[doc = " The carats of every gem held."]
+    #[napi]
+    pub fn carats(&self) -> Result<u32, String> {
+        let __inner = self.inner.get("Pouch")?;
+        Ok(u32::try_from((*__inner).carats()).unwrap_or(u32::MAX))
     }
 }
 impl ToyAlbum {
@@ -1910,6 +1999,16 @@ impl ToyScene {
             .map_err(napi_support::coded)?;
         Ok(ToyAlbum::wrap(__v.clone()))
     }
+    #[doc = " Ana's pouch, behind an `Arc`: a read-only handle whose members are"]
+    #[doc = " its own and its `Bag<Gem>`'s, through `Deref`."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn pouch(&self) -> Result<ToyPouch, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Scene::pouch", || __self.pouch())
+            .map_err(napi_support::coded)?;
+        Ok(ToyPouch::wrap(__v.clone()))
+    }
     #[doc = " Drops this instance's reference now, not at garbage collection: every"]
     #[doc = " later call throws `Disposed`. The value lives on while another instance"]
     #[doc = " holds it."]
@@ -2184,6 +2283,92 @@ impl ToyDictionary {
     #[napi]
     pub fn dispose(&mut self) -> Result<(), String> {
         self.inner.dispose("Dictionary")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+impl ToyBag {
+    fn __from(inner: toy::Bag<toy::Gem>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __ref(&self) -> Result<&toy::Bag<toy::Gem>, String> {
+        self.inner.get("Bag")
+    }
+    fn __mut(&mut self) -> Result<&mut toy::Bag<toy::Gem>, String> {
+        self.inner.get_mut("Bag")
+    }
+    fn __take(&mut self) -> Result<toy::Bag<toy::Gem>, String> {
+        self.inner.take("Bag")
+    }
+    fn __lease(&mut self) -> Result<napi_support::Lease<toy::Bag<toy::Gem>>, String> {
+        self.inner.lease("Bag")
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyBag {
+    #[doc = " An empty bag called `label`."]
+    #[napi(constructor)]
+    #[allow(clippy::redundant_closure)]
+    pub fn new(label: String) -> Result<Self, String> {
+        let __v = napi_support::contained("Bag::new", || <toy::Bag<toy::Gem>>::new(&label))
+            .map_err(napi_support::coded)?;
+        Ok(ToyBag::__from(__v))
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn label(&self) -> Result<String, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Bag::label", || __self.label())
+            .map_err(napi_support::coded)?;
+        Ok(__v.to_string())
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn slots(&self) -> Result<Vec<ToySlot>, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Bag::slots", || __self.slots())
+            .map_err(napi_support::coded)?;
+        Ok(__v.iter().map(ToySlot::from).collect())
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn len(&self) -> Result<u32, String> {
+        let __self = self.__ref()?;
+        let __v =
+            napi_support::contained("Bag::len", || __self.len()).map_err(napi_support::coded)?;
+        Ok(__v)
+    }
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn is_empty(&self) -> Result<bool, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Bag::is_empty", || __self.is_empty())
+            .map_err(napi_support::coded)?;
+        Ok(__v)
+    }
+    #[doc = " The carats of every gem held."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn carats(&self) -> Result<u32, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Bag::carats", || __self.carats())
+            .map_err(napi_support::coded)?;
+        Ok(__v)
+    }
+    #[doc = " Frees the value now, not at garbage collection: every later call throws"]
+    #[doc = " `Disposed`."]
+    #[doc = " Throws `Leased` while an async call is using it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Bag")?;
         Ok(())
     }
     #[doc = " Whether `dispose()` has been called."]
@@ -2822,11 +3007,24 @@ impl ToyFrame {
         })
     }
 }
+impl From<&toy::Gem> for ToyGem {
+    fn from(v: &toy::Gem) -> Self {
+        Self { carats: v.carats }
+    }
+}
 impl From<&toy::Point> for ToyPoint {
     fn from(v: &toy::Point) -> Self {
         Self {
             x: f64::from(v.x),
             y: f64::from(v.y),
+        }
+    }
+}
+impl From<&toy::Slot<toy::Gem>> for ToySlot {
+    fn from(v: &toy::Slot<toy::Gem>) -> Self {
+        Self {
+            piece: toy_piece_to_js(&v.piece.clone()),
+            weight: v.weight,
         }
     }
 }
@@ -2942,6 +3140,19 @@ fn toy_paint_error_to_js(v: &toy::PaintError) -> ToyPaintErrorOutOfBounds {
             r#type: "outOfBounds".to_string(),
             value: (f64::from(*v0), f64::from(*v1)),
         },
+    }
+}
+#[allow(dead_code)]
+fn toy_piece_to_js(v: &toy::Piece<toy::Gem>) -> ToyPieceUnion {
+    match v {
+        toy::Piece::<toy::Gem>::Pebble(v) => Either::A(ToyPiecePebble {
+            r#type: "pebble".to_string(),
+            value: *v,
+        }),
+        toy::Piece::<toy::Gem>::Held(v) => Either::B(ToyPieceHeld {
+            r#type: "held".to_string(),
+            value: ToyGem::from(v),
+        }),
     }
 }
 #[allow(dead_code)]
@@ -3521,6 +3732,21 @@ impl ToyStamp {
     }
 }
 #[napi(namespace = "toy")]
+impl ToyPouch {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Pouch")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+#[napi(namespace = "toy")]
 impl ToyAlbum {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
     #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
@@ -3613,6 +3839,7 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("hand"), "Quiet"),
         (Some("hand"), "Shout"),
         (Some("toy"), "Album"),
+        (Some("toy"), "Bag"),
         (Some("toy"), "Canvas"),
         (Some("toy"), "Color"),
         (Some("toy"), "Counter"),
@@ -3624,6 +3851,7 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("toy"), "Layer"),
         (Some("toy"), "OriginInline"),
         (Some("toy"), "OriginPinned"),
+        (Some("toy"), "Pouch"),
         (Some("toy"), "Scene"),
         (Some("toy"), "Stamp"),
         (Some("toy"), "Tally"),
@@ -3817,6 +4045,35 @@ impl ToyStamp {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "Stamp".to_string()
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyPouch {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Pouch",
+            &["disposed"],
+            &["owner", "label", "len", "isEmpty", "carats"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Pouch".to_string()
     }
 }
 #[napi(namespace = "toy")]
@@ -4020,6 +4277,35 @@ impl ToyWords {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "Words".to_string()
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyBag {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Bag",
+            &["disposed"],
+            &["label", "len", "isEmpty", "carats"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Bag".to_string()
     }
 }
 #[napi(namespace = "toy")]

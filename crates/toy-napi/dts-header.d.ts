@@ -39,6 +39,9 @@ export declare namespace toy {
   export interface Album {
     [Symbol.dispose](): void
   }
+  export interface Bag {
+    [Symbol.dispose](): void
+  }
   export interface Canvas {
     [Symbol.dispose](): void
   }
@@ -70,6 +73,9 @@ export declare namespace toy {
     [Symbol.dispose](): void
   }
   export interface OriginPinned {
+    [Symbol.dispose](): void
+  }
+  export interface Pouch {
     [Symbol.dispose](): void
   }
   export interface Scene {

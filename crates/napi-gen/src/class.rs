@@ -839,7 +839,7 @@ impl<'a> Classes<'a> {
             let tmp = format_ident!("__{pat}");
             // One borrowing lists JS passed converts them first, and keeps
             // both alive for the call.
-            let pre = if crate::emit::has_input_lists(self.sources[s].files, last) {
+            let pre = if crate::option::has_input_lists(self.sources[s].files, last) {
                 let (own, lists) = (format_ident!("__{pat}_o"), format_ident!("__{pat}_l"));
                 quote! {
                     let #own = #pat.unwrap_or_default();

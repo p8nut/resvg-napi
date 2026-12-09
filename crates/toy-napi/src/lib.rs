@@ -209,6 +209,11 @@ pub struct ToyStamp {
 pub struct ToyPouch {
     inner: napi_support::Slot<std::sync::Arc<toy::Pouch>>,
 }
+#[doc = " Read-only handle on a `toy::Effect`."]
+#[napi(js_name = "Effect", namespace = "toy")]
+pub struct ToyEffect {
+    inner: napi_support::Slot<std::sync::Arc<toy::Effect>>,
+}
 #[doc = " Read-only handle on a `toy::Album`."]
 #[napi(js_name = "Album", namespace = "toy")]
 pub struct ToyAlbum {
@@ -592,6 +597,110 @@ pub struct AltColorObject {
     pub green: f64,
     pub blue: f64,
 }
+#[doc = " Plain view of a `FxRate`."]
+#[napi(object, js_name = "FxRate", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxFxRate {
+    pub hz: f64,
+}
+#[doc = " `Act::Hold`."]
+#[napi(object, js_name = "ActHold", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxActHold {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'hold'")]
+    pub r#type: String,
+    pub value: ToyGem,
+}
+#[doc = " The payload-free variants of `Act`."]
+#[napi(object, js_name = "ActPlain", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxActPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'blank'")]
+    pub r#type: String,
+}
+#[doc = " Plain view of a `fx::Color`."]
+#[napi(object, js_name = "Color", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxColor {
+    pub r: f64,
+    pub g: f64,
+    pub b: f64,
+}
+#[doc = " `Act::Tint`."]
+#[napi(object, js_name = "ActTint", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxActTint {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'tint'")]
+    pub r#type: String,
+    pub value: FxColor,
+}
+#[doc = " The payload-free variants of `Tone`."]
+#[napi(object, js_name = "TonePlain", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxTonePlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'gray'")]
+    pub r#type: String,
+}
+#[doc = " `Tone::Weights`."]
+#[napi(object, js_name = "ToneWeights", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxToneWeights {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'weights'")]
+    pub r#type: String,
+    pub value: Vec<f64>,
+}
+#[doc = " Any variant of `Tone`."]
+#[napi(js_name = "Tone", namespace = "fx")]
+pub type FxToneUnion = Either<FxTonePlain, FxToneWeights>;
+#[doc = " `Act::Tone`."]
+#[napi(object, js_name = "ActTone", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxActTone {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'tone'")]
+    pub r#type: String,
+    pub value: FxToneUnion,
+}
+#[doc = " Any variant of `Act`."]
+#[napi(js_name = "Act", namespace = "fx")]
+pub type FxActUnion = Either4<FxActPlain, FxActTint, FxActTone, FxActHold>;
+#[doc = " The payload-free variants of `Input`."]
+#[napi(object, js_name = "InputPlain", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxInputPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'source'")]
+    pub r#type: String,
+}
+#[doc = " `Input::Result`."]
+#[napi(object, js_name = "InputResult", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxInputResult {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'result'")]
+    pub r#type: String,
+    pub value: u32,
+}
+#[doc = " Any variant of `Input`."]
+#[napi(js_name = "Input", namespace = "fx")]
+pub type FxInputUnion = Either<FxInputPlain, FxInputResult>;
+#[doc = " Plain view of a `Link`."]
+#[napi(object, js_name = "Link", namespace = "fx")]
+#[derive(Clone)]
+pub struct FxLink {
+    pub act: FxActUnion,
+    pub inputs: Vec<FxInputUnion>,
+    pub target: Option<i32>,
+    pub repeat: Option<u32>,
+    pub keep_alpha: Option<bool>,
+    pub unit: Option<(f64, f64)>,
+    pub rate: Option<FxFxRate>,
+}
 #[doc = " A grid of one-byte cells, row by row: a class of a crate read for its"]
 #[doc = " classes alone. What its members take and return, no config lists:"]
 #[doc = " `Area` and `Cell` are classes because `Grid`'s members reach them, and"]
@@ -885,6 +994,38 @@ impl ToyPouch {
         Ok(u32::try_from((*__inner).carats()).unwrap_or(u32::MAX))
     }
 }
+impl ToyEffect {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<toy::Effect>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "toy")]
+impl ToyEffect {
+    #[napi]
+    pub fn name(&self) -> Result<String, String> {
+        let __inner = self.inner.get("Effect")?;
+        Ok((*__inner).name().to_string())
+    }
+    #[napi]
+    pub fn links(&self) -> Result<Vec<FxLink>, String> {
+        let __inner = self.inner.get("Effect")?;
+        Ok((*__inner).links().iter().map(FxLink::from).collect())
+    }
+    #[doc = " How many links."]
+    #[napi]
+    pub fn len(&self) -> Result<u32, String> {
+        let __inner = self.inner.get("Effect")?;
+        Ok(u32::try_from((*__inner).len()).unwrap_or(u32::MAX))
+    }
+    #[napi]
+    pub fn is_empty(&self) -> Result<bool, String> {
+        let __inner = self.inner.get("Effect")?;
+        Ok((*__inner).is_empty())
+    }
+}
 impl ToyAlbum {
     #[allow(dead_code)]
     fn wrap(inner: std::sync::Arc<toy::Album>) -> Self {
@@ -990,6 +1131,13 @@ impl ToyCounter {
         let __v = napi_support::contained("Counter::origin", || __self.origin())
             .map_err(napi_support::coded)?;
         Ok(ToyPoint::from(__v))
+    }
+    #[doc = " Ticks taken before the first: a public field of a shared class, read"]
+    #[doc = " only."]
+    #[napi(getter, js_name = "headStart")]
+    pub fn field_head_start(&self) -> Result<u32, String> {
+        let __v = self.__ref()?;
+        Ok(u32::from(__v.head_start))
     }
     #[doc = " Drops this instance's reference now, not at garbage collection: every"]
     #[doc = " later call throws `Disposed`. The value lives on while another instance"]
@@ -1416,6 +1564,15 @@ impl ToyVec2 {
         napi_support::contained("Vec2::shift_all", || __self.shift_all(&mut __all))
             .map_err(napi_support::coded)?;
         Ok(__all.iter().map(ToyVec2Object::from).collect())
+    }
+    #[doc = " To another representation of the same data, which nothing maps."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn to_array(&self) -> Result<Vec<f64>, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Vec2::to_array", || __self.to_array())
+            .map_err(napi_support::coded)?;
+        Ok(__v.iter().map(|v| f64::from(*v)).collect())
     }
     #[doc = " Parses a `Vec2`, as Rust's `FromStr` does. Throws when it does not parse."]
     #[napi]
@@ -2008,6 +2165,28 @@ impl ToyScene {
         let __v = napi_support::contained("Scene::pouch", || __self.pouch())
             .map_err(napi_support::coded)?;
         Ok(ToyPouch::wrap(__v.clone()))
+    }
+    #[doc = " The glow effect, behind an `Arc`: a read-only handle whose members"]
+    #[doc = " are its own and its chain's, a type of another crate, through"]
+    #[doc = " `Deref`."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn effect(&self) -> Result<ToyEffect, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Scene::effect", || __self.effect())
+            .map_err(napi_support::coded)?;
+        Ok(ToyEffect::wrap(__v.clone()))
+    }
+    #[doc = " The ledger at `index`, if there is one: a borrow of a class"]
+    #[doc = " (`Tally`), which a binding hands out copied."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn ledger(&self, index: f64) -> Result<Option<ToyTally>, String> {
+        let index = napi_support::int::<u32>("index", index)?;
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("Scene::ledger", || __self.ledger(index))
+            .map_err(napi_support::coded)?;
+        Ok(__v.map(|__v| ToyTally::__from((__v).clone())))
     }
     #[doc = " Drops this instance's reference now, not at garbage collection: every"]
     #[doc = " later call throws `Disposed`. The value lives on while another instance"]
@@ -3324,6 +3503,83 @@ impl AltColorObject {
         })
     }
 }
+impl From<&toy::fx::FxRate> for FxFxRate {
+    fn from(v: &toy::fx::FxRate) -> Self {
+        Self {
+            hz: f64::from(v.hz),
+        }
+    }
+}
+impl From<&toy::fx::Link<toy::Gem>> for FxLink {
+    fn from(v: &toy::fx::Link<toy::Gem>) -> Self {
+        Self {
+            act: fx_act_to_js(&v.act.clone()),
+            inputs: v.inputs.clone().iter().map(fx_input_to_js).collect(),
+            target: v.target,
+            repeat: v.repeat.map(u32::from),
+            keep_alpha: v.keep_alpha,
+            unit: v
+                .unit
+                .clone()
+                .as_ref()
+                .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1))),
+            rate: v.rate.clone().map(|x| FxFxRate::from(&x)),
+        }
+    }
+}
+impl From<&toy::fx::Color> for FxColor {
+    fn from(v: &toy::fx::Color) -> Self {
+        Self {
+            r: f64::from(v.r),
+            g: f64::from(v.g),
+            b: f64::from(v.b),
+        }
+    }
+}
+#[allow(dead_code)]
+fn fx_act_to_js(v: &toy::fx::Act<toy::Gem>) -> FxActUnion {
+    match v {
+        toy::fx::Act::<toy::Gem>::Blank => Either4::A(FxActPlain {
+            r#type: "blank".to_string(),
+        }),
+        toy::fx::Act::<toy::Gem>::Tint(v) => Either4::B(FxActTint {
+            r#type: "tint".to_string(),
+            value: FxColor::from(v),
+        }),
+        toy::fx::Act::<toy::Gem>::Tone(v) => Either4::C(FxActTone {
+            r#type: "tone".to_string(),
+            value: fx_tone_to_js(v),
+        }),
+        toy::fx::Act::<toy::Gem>::Hold(v) => Either4::D(FxActHold {
+            r#type: "hold".to_string(),
+            value: ToyGem::from(v),
+        }),
+    }
+}
+#[allow(dead_code)]
+fn fx_input_to_js(v: &toy::fx::Input) -> FxInputUnion {
+    match v {
+        toy::fx::Input::Source => Either::A(FxInputPlain {
+            r#type: "source".to_string(),
+        }),
+        toy::fx::Input::Result(v) => Either::B(FxInputResult {
+            r#type: "result".to_string(),
+            value: u32::try_from(*v).unwrap_or(u32::MAX),
+        }),
+    }
+}
+#[allow(dead_code)]
+fn fx_tone_to_js(v: &toy::fx::Tone) -> FxToneUnion {
+    match v {
+        toy::fx::Tone::Gray => Either::A(FxTonePlain {
+            r#type: "gray".to_string(),
+        }),
+        toy::fx::Tone::Weights(v) => Either::B(FxToneWeights {
+            r#type: "weights".to_string(),
+            value: v.iter().map(|x| f64::from(*x)).collect(),
+        }),
+    }
+}
 impl DepGrid {
     #[allow(dead_code)]
     fn wrap(inner: std::sync::Arc<toy_dep::Grid>) -> Self {
@@ -3747,6 +4003,21 @@ impl ToyPouch {
     }
 }
 #[napi(namespace = "toy")]
+impl ToyEffect {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Effect")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+#[napi(namespace = "toy")]
 impl ToyAlbum {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
     #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
@@ -3845,6 +4116,7 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("toy"), "Counter"),
         (Some("toy"), "Dictionary"),
         (Some("toy"), "Dot"),
+        (Some("toy"), "Effect"),
         (Some("toy"), "Entry"),
         (Some("toy"), "Frame"),
         (Some("toy"), "Key"),
@@ -4077,6 +4349,35 @@ impl ToyPouch {
     }
 }
 #[napi(namespace = "toy")]
+impl ToyEffect {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Effect",
+            &["disposed"],
+            &["name", "len", "isEmpty"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Effect".to_string()
+    }
+}
+#[napi(namespace = "toy")]
 impl ToyAlbum {
     #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
     #[napi(symbol_for = "nodejs.util.inspect.custom")]
@@ -4121,7 +4422,7 @@ impl ToyCounter {
             &env,
             &this,
             "Counter",
-            &["disposed"],
+            &["headStart", "disposed"],
             &["label", "step", "direction", "limit"],
             depth,
             options,

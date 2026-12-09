@@ -58,6 +58,9 @@ pub enum Js {
     // embeds, the `Layer` a frame draws), the value borrowed in place
     // (`Vocab::steps_into`). Never an object field: a class is not `Clone`.
     Owned(String),
+    // `Option<&T>` of an `Owned` class that is not projected: a copy, or
+    // `null`.
+    OptOwned(String),
     // `Vec<(A, B)>` or `&[(A, B)]`: an `Array<[A, B]>`, each element mapped
     // as a union's payload is.
     TupleList(Vec<(Type, Js)>),
@@ -287,10 +290,27 @@ impl PayloadEnum {
                     Ok(())
                 };
             }
-            // A payload that is itself a payload enum would recurse through
-            // `classify`; not a shape any wrapped crate uses yet.
-            if key(vocab.resolve(p)).is_some_and(|k| vocab.payload.contains_key(&k)) {
-                return Err("it is itself a payload enum".into());
+            // A payload that is itself a payload enum is its union, as an
+            // object field (`Paint::Solid(Shade)`, the shade's union): one
+            // level deep, so the check cannot recurse through `classify`
+            // forever, and holding no class, which no object field can.
+            if let Some(inner) = key(vocab.resolve(p)).and_then(|k| vocab.payload.get(&k)) {
+                let deeper = inner
+                    .variants
+                    .iter()
+                    .flat_map(|(_, q)| q.carried())
+                    .any(|t| key(vocab.resolve(t)).is_some_and(|k| vocab.payload.contains_key(&k)));
+                if deeper {
+                    return Err("it is a payload enum carrying another".into());
+                }
+                return match vocab.classify(p) {
+                    Some(Js::PayloadEnum(_)) if !inner.holds_class(vocab) => Ok(()),
+                    Some(Js::PayloadEnum(_)) => Err("it is a payload enum holding a class".into()),
+                    _ => Err(format!(
+                        "it is a payload enum with no union ({})",
+                        inner.payload_blocker(vocab).unwrap_or_default()
+                    )),
+                };
             }
             // A payload naming a public struct the registry dropped carries nothing
             // mappable: `alt::Frame` has one method, `root() -> &Layer`, and a
@@ -319,6 +339,7 @@ impl PayloadEnum {
                     | Js::I32
                     | Js::I16
                     | Js::F32List
+                    | Js::Count
                     | Js::F64List
                     | Js::Scalar
                     | Js::Bool
@@ -777,6 +798,15 @@ impl Vocab {
         {
             return Some(Js::Owned(k.clone()));
         }
+        // `Option<&T>` of a class copied: a copy, or `null`. Not a projected
+        // class, which a projection hands out borrowed instead.
+        if let Shape::Option(inner) = Shape::of(u)
+            && let Some(k) = key(unref(inner))
+            && self.owned.contains(&k)
+            && !self.projected.contains(&k)
+        {
+            return Some(Js::OptOwned(k));
+        }
         if let Some(k) = &uk
             && let Some(it) = self.config.iterated.iter().find(|i| i.ty == k)
         {
@@ -813,8 +843,9 @@ impl Vocab {
                 .is_none()
                 .then_some(Js::PayloadEnum(k));
         }
-        // `&[BaselineShift]`: a list of one, which reads the same way.
-        if let Shape::Slice(inner) = Shape::of(u)
+        // `&[BaselineShift]` or `Vec<BaselineShift>`: a list of one, which
+        // reads the same way.
+        if let Shape::Slice(inner) | Shape::Vec(inner) = Shape::of(u)
             && let Some(k) = key(self.resolve(unref(inner)))
             && let Some(p) = self.payload.get(&k)
         {
@@ -920,7 +951,9 @@ pub fn classify(
         Shape::Option(i) if path(i) => Some(Js::OptPath),
         Shape::Vec(e) if is(e, "String") => Some(Js::StrList),
         Shape::Vec(e) if is(e, "u8") => Some(Js::Bytes),
-        Shape::Vec(e) | Shape::Slice(e) => list(e),
+        // A fixed-size array of numbers reads as their list (a color
+        // matrix's twenty): its length is upstream's to keep.
+        Shape::Vec(e) | Shape::Slice(e) | Shape::Array(e) => list(e),
         Shape::Arc(h) => arc(h),
         Shape::Result { ok, err: Some(_) } if Shape::of(ok).is_unit() => Some(Js::TryUnit),
         _ => None,
@@ -1299,6 +1332,53 @@ mod tests {
         assert_eq!(c("Vec<f64>"), Some(Js::F64List));
         assert_eq!(c("&[f64]"), Some(Js::F64List));
         assert_eq!(c("i16"), Some(Js::I16));
+        // A fixed-size array of numbers is their list; of anything else,
+        // nothing.
+        assert_eq!(c("[f32; 20]"), Some(Js::F32List));
+        assert_eq!(c("[f64; 2]"), Some(Js::F64List));
+        assert_eq!(c("[String; 2]"), None);
+    }
+
+    /// `Option<&T>` of a class copied out is a copy or null; of a projected
+    /// one, nothing here (a projection hands it out).
+    #[test]
+    fn an_optional_borrow_of_a_copied_class() {
+        let v = Vocab {
+            owned: BTreeSet::from(["Ledger".to_string(), "Layer".to_string()]),
+            projected: BTreeSet::from(["Layer".to_string()]),
+            ..Vocab::default()
+        };
+        let c = |s: &str| v.classify(&ty(s));
+        assert_eq!(c("&Ledger"), Some(Js::Owned("Ledger".into())));
+        assert_eq!(c("Option<&Ledger>"), Some(Js::OptOwned("Ledger".into())));
+        assert_eq!(c("Option<&Layer>"), None);
+    }
+
+    /// A payload enum carrying another is a union holding the other's, one
+    /// level deep; a list of one, owned or borrowed, is a list of unions.
+    #[test]
+    fn a_union_carries_a_union_one_level_deep() {
+        let file: syn::File = syn::parse_quote! {
+            pub enum Tone { Weights([f32; 4]), Gray }
+            pub enum Input { Source, Result(usize) }
+            pub enum Act { Tone(Tone), Blank }
+            pub enum Deep { Act(Act), Blank }
+        };
+        let v = Vocab {
+            payload: payload_enums(&[file], "", &BTreeSet::new(), "fx", &Config::default()),
+            ..Vocab::default()
+        };
+        let c = |s: &str| v.classify(&ty(s));
+        assert_eq!(c("Tone"), Some(Js::PayloadEnum("Tone".into())));
+        assert_eq!(c("Input"), Some(Js::PayloadEnum("Input".into())));
+        assert_eq!(c("Vec<Input>"), Some(Js::PayloadEnumList("Input".into())));
+        assert_eq!(c("&[Input]"), Some(Js::PayloadEnumList("Input".into())));
+        assert_eq!(c("Act"), Some(Js::PayloadEnum("Act".into())));
+        assert_eq!(c("Deep"), None);
+        assert_eq!(
+            v.payload["Deep"].payload_blocker(&v).as_deref(),
+            Some("Act carries Act, and it is a payload enum carrying another")
+        );
     }
 
     /// A vocabulary over `config`: one object `Foo`, one value `Val`, one

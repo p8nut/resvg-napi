@@ -54,6 +54,7 @@ pub mod generate;
 pub mod generic;
 pub mod option;
 pub mod project;
+pub mod qualify;
 pub mod shape;
 pub mod sources;
 pub mod statics;

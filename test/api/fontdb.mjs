@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import binding from '../../index.js';
 
-const { fontdb, usvg } = binding;
+const { fontdb, usvg, guard } = binding;
 const FONT_URL = new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url);
 const FONT = readFileSync(FONT_URL);
 const FAMILY = 'IBM Plex Sans';
@@ -81,13 +81,57 @@ test('removeFace and makeFaceDataUnshared take an ID', () => {
   assert.equal(db.face(id), null);
 });
 
-test('PositionedGlyph.font is the ID of the face that drew it', () => {
+const TEXT = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30"><text id="t" x="2" y="20">Hi</text></svg>';
+
+/** The first glyph of `#t` in `tree`. */
+const glyphOf = (tree) => tree.nodeById('t').value.layouted()[0].positionedGlyphs[0];
+
+test('PositionedGlyph.font is a usvg.FontKey, and tree.font(key) its face', () => {
   const db = database();
-  const tree = usvg.Tree.fromStr('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30"><text id="t" x="2" y="20">Hi</text></svg>',
-    { fontdb: db, fontFamily: FAMILY });
-  const [glyph] = tree.nodeById('t').value.layouted()[0].positionedGlyphs;
-  assert.ok(glyph.font instanceof fontdb.ID);
-  assert.equal(db.face(glyph.font).postScriptName, 'IBMPlexSans-Regular');
+  const tree = usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: new usvg.FontdbResolver(db) });
+  const glyph = glyphOf(tree);
+  // Opaque: the resolver's own key, read back through the tree that holds
+  // the face's data.
+  assert.ok(glyph.font instanceof usvg.FontKey);
+  const data = tree.font(glyph.font);
+  assert.ok(data instanceof usvg.FontData);
+  const bytes = data.asBytes();
+  assert.ok(Buffer.isBuffer(bytes));
+  assert.ok(bytes.equals(FONT), 'the bytes of the face that drew it');
+  // A copy per read: changing one leaves the next read alone.
+  bytes[0] ^= 0xff;
+  assert.ok(data.asBytes().equals(FONT));
+  // The face's index in its file: a public field, read only.
+  assert.equal(data.index, 0);
+  // A key of another tree (an empty one) is none of this one's faces.
+  assert.equal(usvg.Tree.fromStr('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>').font(glyph.font), null);
+});
+
+test('usvg.FontdbResolver: over a database, or the system fonts', () => {
+  const db = database();
+  const resolver = new usvg.FontdbResolver(db);
+  assert.ok(glyphOf(usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: resolver })));
+  // The database is shared, not copied: the resolver reads it on first use.
+  const tree = usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: resolver });
+  assert.ok(tree.font(glyphOf(tree).font).asBytes().equals(FONT));
+  // No resolver: no font, so no glyph.
+  assert.equal(usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }).nodeById('t'), null);
+  assert.ok(usvg.FontdbResolver.system() instanceof usvg.FontdbResolver);
+});
+
+test('guard.FontResolver: a font file read once while trees use it', () => {
+  const db = database();
+  const trees = [1, 2].map(() => usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: new guard.FontResolver(db) }));
+  // Rust side, the trees share one `Arc` of a file's bytes, held weakly by
+  // the cache (src/guard.rs tests that); JS reads a copy each time, so it
+  // can only see the same content.
+  const [a, b] = trees.map((t) => t.font(glyphOf(t).font).asBytes());
+  assert.ok(a.equals(FONT) && b.equals(FONT));
+  // A face loaded from a file the same way.
+  const files = new fontdb.Database();
+  files.loadFontFile(fileURLToPath(FONT_URL));
+  const fromFile = trees.map(() => usvg.Tree.fromStr(TEXT, { fontFamily: FAMILY }, { font: new guard.FontResolver(files) }));
+  for (const t of fromFile) assert.ok(t.font(glyphOf(t).font).asBytes().equals(FONT));
 });
 
 test('Source out: a face\'s bytes, or the file it is read from', () => {
@@ -162,9 +206,10 @@ test('pushFaceInfo: a face handed out, changed, goes back in', () => {
   // Found by the family JS gave it, and drawn from the bytes.
   const q = db.query({ families: [{ type: 'name', value: 'Renamed' }], weight: 700 });
   assert.equal(String(q), String(id));
-  const tree = usvg.Tree.fromStr('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30"><text id="t" x="2" y="20">Hi</text></svg>',
-    { fontdb: db, fontFamily: 'Renamed' });
-  assert.equal(String(tree.nodeById('t').value.layouted()[0].positionedGlyphs[0].font), String(id));
+  const fonts = new guard.FontResolver(db);
+  const tree = usvg.Tree.fromStr(TEXT, { fontFamily: 'Renamed' }, { font: fonts });
+  assert.deepEqual(fonts.misses(), [], 'the family JS gave it is known');
+  assert.ok(tree.font(glyphOf(tree).font).asBytes().equals(FONT));
 });
 
 test('pushFaceInfo: what JS says is checked at the call, or harmless later', () => {
@@ -190,8 +235,7 @@ test('pushFaceInfo: what JS says is checked at the call, or harmless later', () 
   db.pushFaceInfo({ ...info, families: [['Junk', 'englishUnitedStates']], source: { type: 'binary', bytes: Buffer.from('junk') } });
   assert.equal(db.len(), 3);
   for (const family of ['Bogus', 'Junk']) {
-    const tree = usvg.Tree.fromStr('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30"><text id="t" x="2" y="20">Hi</text></svg>',
-      { fontdb: db, fontFamily: family });
+    const tree = usvg.Tree.fromStr(TEXT, { fontFamily: family }, { font: new usvg.FontdbResolver(db) });
     assert.ok(tree);
   }
 });

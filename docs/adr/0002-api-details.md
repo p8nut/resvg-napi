@@ -102,6 +102,11 @@ refuse anything over `maxPixels` (2^26) before allocating.
 - Use one provider instance per parse. The helpers create a fresh one each
   time.
 
+As of resvg 0.51, the resolvers are no longer `Options` fields: they are
+`usvg.Resolvers`, the parse's third argument (`imageHref`, `font`), before
+an async twin's `signal`. `font` takes a `guard.FontResolver(db)` or a
+`usvg.FontdbResolver`.
+
 ## Fonts (Q27)
 
 - `usvg.Options.fontdb` takes a `fontdb.Database` instance. If that does not
@@ -116,6 +121,11 @@ As built: no trailing argument was needed. `usvg.Options.fontdb` takes the
 shares it rather than copying it. The helpers scan the system fonts once and
 share them: on a worker thread for the async helpers, in place for the sync
 ones.
+
+As of resvg 0.51, `Options.fontdb` is gone: the database belongs to the font
+resolver, `new guard.FontResolver(db)` or `new usvg.FontdbResolver(db)`, in
+`usvg.Resolvers.font`. Left out, usvg's default resolves no font, so text
+does not render, as before with no database.
 
 ## Mutable arguments in async calls (Q28)
 

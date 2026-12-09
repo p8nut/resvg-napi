@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import binding from '../../index.js';
 import { declarations } from '../../scripts/api-diff.mjs';
 
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 const FONT = readFileSync(new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url));
 const TEXT = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30">
   <text x="2" y="22" font-family="IBM Plex Sans" font-size="20">Hi</text></svg>`;
@@ -45,10 +45,12 @@ test('usvg.Options and usvg.WriteOptions: every field optional', () => {
 });
 
 test('every public field of the upstream structs, under its Rust name', () => {
-  // usvg 0.50's `Options` and `WriteOptions`, camelCased: a field that stops
-  // mapping shows up here, and in the codegen report.
+  // usvg 0.51's `Options` and `WriteOptions`, camelCased: a field that stops
+  // mapping shows up here, and in the codegen report. The font database and
+  // the resolvers left `Options` for `usvg.Resolvers`, the parse's third
+  // argument.
   assert.deepEqual(Object.keys(fields('usvg.Options')).sort(), [
-    'defaultSize', 'dpi', 'fontFamily', 'fontResolver', 'fontSize', 'fontdb', 'imageHrefResolver',
+    'defaultSize', 'dpi', 'fontFamily', 'fontSize',
     'imageRendering', 'languages', 'maxDepth', 'resourcesDir', 'shapeRendering', 'styleSheet',
     'textRendering',
   ]);
@@ -58,14 +60,14 @@ test('every public field of the upstream structs, under its Rust name', () => {
   ]);
 });
 
-test('usvg.Options: fontdb, the resolvers and defaultSize are provider fields', () => {
-  assert.equal(fields('usvg.Options').fontdb, '?: fontdb.Database');
+test('usvg.Options: defaultSize, and usvg.Resolvers\' fields, are provider fields', () => {
   // `default_size` is a `tiny_skia::Size` (Q39): no `fromObject`, its
   // fields are private, so JS builds one with `tiny_skia.Size.fromWh`.
   assert.equal(fields('usvg.Options').defaultSize, '?: tiny_skia.Size');
-  // The resolvers take the `guard` providers (test/api/guard.mjs).
-  assert.equal(fields('usvg.Options').imageHrefResolver, '?: guard.ImageHrefResolver');
-  assert.equal(fields('usvg.Options').fontResolver, '?: guard.FontResolver');
+  // The resolvers take the `guard` providers (test/api/guard.mjs), and the
+  // font one usvg's own fontdb-backed resolver too.
+  assert.equal(fields('usvg.Resolvers').imageHref, '?: guard.ImageHrefResolver');
+  assert.equal(fields('usvg.Resolvers').font, '?: guard.FontResolver | usvg.FontdbResolver');
 });
 
 test('enum fields are the namespaced enums, indent its JS form', () => {
@@ -83,23 +85,23 @@ test('option objects are types only: nothing at runtime', () => {
   assert.equal(binding.usvg.WriteOptions, undefined);
 });
 
-test('left out, the options are usvg::Options::default(): an empty font database', () => {
-  // As in Rust (Q27): no font, so the text renders nothing.
-  for (const tree of [usvg.Tree.fromStr(TEXT), usvg.Tree.fromStr(TEXT, {}), usvg.Tree.fromStr(TEXT, { fontdb: undefined })]) {
-    assert.equal(tree.fontdb().len(), 0);
+test('left out, the resolvers are usvg::Resolvers::default(): no font', () => {
+  // As in Rust (Q27): no font resolver, so the text renders nothing.
+  for (const tree of [usvg.Tree.fromStr(TEXT), usvg.Tree.fromStr(TEXT, {}), usvg.Tree.fromStr(TEXT, {}, {}), usvg.Tree.fromStr(TEXT, {}, { font: undefined })]) {
     assert.equal(draws(tree), false);
   }
 });
 
-test('the fontdb field takes a fontdb.Database, shared with the tree', () => {
+test('the font resolver field takes a resolver over a fontdb.Database', () => {
   const db = new fontdb.Database();
   db.loadFontData(FONT);
-  const tree = usvg.Tree.fromStr(TEXT, { fontdb: db });
-  assert.equal(tree.fontdb().len(), db.len());
-  assert.ok(draws(tree), 'the text renders with the font');
+  for (const font of [new guard.FontResolver(db), new usvg.FontdbResolver(db)]) {
+    assert.ok(draws(usvg.Tree.fromStr(TEXT, {}, { font })), 'the text renders with the font');
+  }
   // A provider field takes its class only.
-  assert.throws(() => usvg.Tree.fromStr(TEXT, { fontdb: {} }));
-  assert.throws(() => usvg.Tree.fromStr(TEXT, { fontdb: tiny_skia.Size.fromWh(1, 1) }));
+  assert.throws(() => usvg.Tree.fromStr(TEXT, {}, { font: {} }));
+  assert.throws(() => usvg.Tree.fromStr(TEXT, {}, { font: db }));
+  assert.throws(() => usvg.Tree.fromStr(TEXT, {}, { font: tiny_skia.Size.fromWh(1, 1) }));
   // And `defaultSize` a `tiny_skia.Size` only (test/options.mjs: what usvg
   // does with it).
   assert.equal(usvg.Tree.fromStr(TEXT, { defaultSize: tiny_skia.Size.fromWh(40, 25) }).size().width(), 80);
@@ -123,7 +125,8 @@ test('one field changes that field only', () => {
   const em = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><text font-size="2em">x</text></svg>';
   const db = new fontdb.Database();
   db.loadFontData(FONT);
-  const out = (o) => usvg.Tree.fromStr(em, { fontdb: db, fontFamily: 'IBM Plex Sans', ...o }).toString({ preserveText: true });
+  const font = new usvg.FontdbResolver(db);
+  const out = (o) => usvg.Tree.fromStr(em, { fontFamily: 'IBM Plex Sans', ...o }, { font }).toString({ preserveText: true });
   assert.match(out({}), /font-size="24"/);
   assert.match(out({ fontSize: 10 }), /font-size="20"/);
 });

@@ -3,6 +3,7 @@
 //! it was not written for.
 
 use std::fmt;
+use std::ops::Deref;
 use std::path::Path;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,6 +24,9 @@ pub use limits::MAX_LAYERS;
 pub use toy_dep;
 /// Another crate's enum, re-exported: `toy::Shade` to a caller.
 pub use toy_dep::Shade;
+/// Effects, generic over what a step holds: `Effect` derefs to a
+/// `fx::Chain<Gem>`.
+pub use toy_fx as fx;
 
 /// The library's name: a string constant, `toy.NAME`. `alt.NAME` is another.
 pub const NAME: &str = "toy";
@@ -99,6 +103,9 @@ impl Default for Options {
 pub struct Counter {
     options: Options,
     origin: Point,
+    /// Ticks taken before the first: a public field of a shared class, read
+    /// only.
+    pub head_start: u16,
 }
 
 impl Counter {
@@ -106,6 +113,7 @@ impl Counter {
         Arc::new(Counter {
             options: options.clone(),
             origin: Point::default(),
+            head_start: 2,
         })
     }
 
@@ -845,6 +853,8 @@ pub struct Scene {
     frames: Vec<Frame>,
     album: Arc<Album>,
     pouch: Arc<Pouch>,
+    effect: Arc<Effect>,
+    ledgers: Vec<Tally>,
 }
 
 impl Scene {
@@ -914,6 +924,12 @@ impl Scene {
                 frames: vec![frame],
             }),
             pouch: Arc::new(Pouch::demo("ana")),
+            effect: Arc::new(Effect::demo("glow")),
+            ledgers: vec![{
+                let mut t = Tally::default();
+                t.push("kept");
+                t
+            }],
         })
     }
 
@@ -956,6 +972,93 @@ impl Scene {
     /// its own and its `Bag<Gem>`'s, through `Deref`.
     pub fn pouch(&self) -> &Arc<Pouch> {
         &self.pouch
+    }
+
+    /// The glow effect, behind an `Arc`: a read-only handle whose members
+    /// are its own and its chain's, a type of another crate, through
+    /// `Deref`.
+    pub fn effect(&self) -> &Arc<Effect> {
+        &self.effect
+    }
+
+    /// The ledger at `index`, if there is one: a borrow of a class
+    /// (`Tally`), which a binding hands out copied.
+    pub fn ledger(&self, index: u32) -> Option<&Tally> {
+        self.ledgers.get(index as usize)
+    }
+}
+
+/// A named chain of effects over gems: no generic of its own, its chain's
+/// members reached through `Deref` into `toy_fx`.
+#[derive(Debug)]
+pub struct Effect {
+    name: String,
+    chain: fx::Chain<Gem>,
+}
+
+impl Effect {
+    /// `name`: a tint, a toned tint reading it, a held gem, a blank.
+    pub fn demo(name: &str) -> Effect {
+        let mut chain = fx::Chain::new(fx::Grid {
+            width: 4.0,
+            height: 2.0,
+        });
+        let tint = chain.push(fx::Link {
+            act: fx::Act::Tint(fx::Color {
+                r: 1.0,
+                g: 0.5,
+                b: 0.0,
+            }),
+            inputs: vec![fx::Input::Source],
+            target: Some(-1),
+            repeat: Some(3),
+            keep_alpha: Some(true),
+            unit: Some((0.5, 2.0)),
+            rate: Some(fx::FxRate { hz: 60.0 }),
+        });
+        chain.push(fx::Link {
+            act: fx::Act::Tone(fx::Tone::Weights([0.25, 0.5, 0.75, 1.0])),
+            inputs: vec![tint, fx::Input::Source],
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
+        });
+        chain.push(fx::Link {
+            act: fx::Act::Hold(Gem { carats: 5 }),
+            inputs: Vec::new(),
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
+        });
+        chain.push(fx::Link {
+            act: fx::Act::Blank,
+            inputs: Vec::new(),
+            target: None,
+            repeat: None,
+            keep_alpha: None,
+            unit: None,
+            rate: None,
+        });
+        Effect {
+            name: name.into(),
+            chain,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl Deref for Effect {
+    type Target = fx::Chain<Gem>;
+
+    fn deref(&self) -> &fx::Chain<Gem> {
+        &self.chain
     }
 }
 

@@ -57,6 +57,9 @@ export declare namespace toy {
   export interface Dot {
     [Symbol.dispose](): void
   }
+  export interface Effect {
+    [Symbol.dispose](): void
+  }
   export interface Entry {
     [Symbol.dispose](): void
   }

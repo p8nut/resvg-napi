@@ -1,12 +1,12 @@
 # Render and inspect SVG
 
 [![npm](https://img.shields.io/npm/v/resvg-napi)](https://www.npmjs.com/package/resvg-napi)
-[![conformance](https://img.shields.io/badge/resvg%20conformance-1772%2F1774-brightgreen)](#conformance)
+[![conformance](https://img.shields.io/badge/resvg%20conformance-1812%2F1814-brightgreen)](#conformance)
 [![licence](https://img.shields.io/npm/l/resvg-napi)](#licence)
 
 Render an SVG to PNG, and read back what the renderer made of the document — the
 resolved tree, text metrics, paint, geometry. Node.js bindings for
-[resvg](https://github.com/linebender/resvg) 0.50, generated from the upstream
+[resvg](https://github.com/linebender/resvg) 0.51, generated from the upstream
 Rust sources, so the TypeScript surface is usvg's own, names and doc comments
 included.
 
@@ -33,7 +33,7 @@ const { tree, pendingImages, pendingFonts } = parse(svg, { fonts: ['Brand.ttf'] 
 
 Two layers. **`resvg-napi/helpers`** is the short way, in JS: SVG in, PNG out,
 guarded by default. **`resvg-napi`** is the crates themselves, one namespace
-per crate (`usvg`, `resvg`, `tiny_skia`, `fontdb`, `svgtypes`), mirroring
+per crate (`usvg`, `resvg`, `tiny_skia`, `fontdb`, `svgtypes`, `filtra_types`), mirroring
 their Rust API: read the Rust docs, call the same names in camelCase.
 `index.d.ts` is the reference: it is generated, so it cannot drift. What
 follows is the map. Coming from 0.9's `Resvg` class? See [Upgrading from
@@ -83,7 +83,8 @@ measureText('Ada Lovelace', { fontSize: 14, family: 'Inter' })
   and `guard.FontResolver` ([Untrusted SVG](#untrusted-svg)): files only under
   `resourcesDir`, SVGZ refused with advice (`SvgzFeatureNotEnabled`, see
   [Troubleshooting](#troubleshooting)). Pass your own provider as
-  `imageHrefResolver` / `fontResolver` to read its `misses()`. There is no
+  `imageHrefResolver` / `fontResolver` to read its `misses()` (or a
+  `usvg.FontdbResolver` as `fontResolver`, usvg's own font selection). There is no
   unguarded parse here: for trusted SVG and usvg's own resolvers, parse with
   `usvg.Tree.fromStr` and hand the tree to `renderPng`.
 - **Fonts.** Without `fonts`, the system fonts, scanned once and shared: on a
@@ -123,8 +124,9 @@ in camelCase. Rendering is Rust's loop:
 import { usvg, resvg, tiny_skia, fontdb } from 'resvg-napi'
 
 const db = new fontdb.Database()
-db.loadSystemFonts()                                   // usvg's default database is empty
-const tree = usvg.Tree.fromStr(svg, { fontdb: db, dpi: 192 })
+db.loadSystemFonts()
+// No font resolver, no text: usvg's default resolvers have none.
+const tree = usvg.Tree.fromStr(svg, { dpi: 192 }, { font: new usvg.FontdbResolver(db) })
 const size = tree.size().toIntSize()
 const pixmap = new tiny_skia.Pixmap(size.width() * 2, size.height() * 2)
 pixmap.fill(tiny_skia.Color.WHITE)                     // transparent otherwise
@@ -134,7 +136,8 @@ pixmap.encodePng()                                     // Buffer
 
 | | |
 |---|---|
-| `usvg` | `Tree` (`fromStr`, `fromData`, `toString`, `root()`, `nodeById`, the definition tables), the nodes (`Group`, `Path`, `Image`, `Text`, as a `{ kind, value }` union), `ClipPath`, `Mask`, `Pattern`, the paint servers and filters, `Options` and `WriteOptions` as plain objects |
+| `usvg` | `Tree` (`fromStr`, `fromData`, `toString`, `root()`, `nodeById`, the definition tables, `font(key)`), the nodes (`Group`, `Path`, `Image`, `Text`, as a `{ kind, value }` union), `ClipPath`, `Mask`, `Pattern`, the paint servers and filters, `FontdbResolver`, `FontKey`, `FontData`, `Options`, `Resolvers` and `WriteOptions` as plain objects |
+| `filtra_types` | a filter's graph: `Node` (`primitive`, `inputs`, `subregion`, `colorInterpolation`), the `Primitive` union and its kinds |
 | `resvg` | `render(tree, transform, pixmap)`, `renderNode(node, transform, pixmap)` |
 | `tiny_skia` | `Pixmap` (`encodePng`, `decodePng`, `data`, `takeDemultiplied`, `pixel`, `cloneRect`...), `Transform`, `Rect`, `NonZeroRect`, `IntRect`, `Size`, `IntSize`, `Point`, `Color`, `ColorU8`, `PremultipliedColor`, `PremultipliedColorU8`; a path's segments (`PathSegment`) |
 | `fontdb` | `Database` (`loadSystemFonts`, `loadFontData`, `loadFontFile`, `loadFontsDir`, `faces()`, `pushFaceInfo`, the generic-family setters), `FaceInfo` |
@@ -143,10 +146,12 @@ pixmap.encodePng()                                     // Buffer
 | root | `setLogLevel`, `takeLogs` ([Warnings and logs](#warnings-and-logs)) |
 
 - **Options** are plain objects: every field optional, the rest from Rust's
-  `Default`, so `usvg.Options` left out means an empty font database, as in
-  Rust: text then draws nothing. Fields with no JS form take a class instance:
-  `fontdb` a `fontdb.Database`, `defaultSize` a `tiny_skia.Size`
-  (`tiny_skia.Size.fromWh(w, h)`), the resolvers the `guard` classes.
+  `Default`. A parse takes `(text, options?, resolvers?)`: `usvg.Resolvers`
+  left out means no font resolver, as in Rust: text then draws nothing.
+  Fields with no JS form take a class instance: `defaultSize` a
+  `tiny_skia.Size` (`tiny_skia.Size.fromWh(w, h)`), `resolvers.imageHref` a
+  `guard.ImageHrefResolver`, `resolvers.font` a `guard.FontResolver` or a
+  `usvg.FontdbResolver`, each over a `fontdb.Database`.
 - **Classes.** `new` is the constructor, and throws where Rust returns `None`;
   every other `Option` is `null`. Plain-data classes (`Transform`, `Point`,
   `svgtypes.Color`) have `fromObject` / `toObject`, and a slice of one is an
@@ -167,7 +172,9 @@ pixmap.encodePng()                                     // Buffer
   `NotAnUtf8Str`, `SvgzFeatureNotEnabled`, `MalformedGZip`,
   `ElementsLimitReached`, `InvalidSize`, `ParsingFailed`).
 - **Async twins**, a worker thread each, with an `AbortSignal` last:
-  `usvg.Tree.fromStrAsync` / `fromDataAsync` / `toStringAsync`,
+  `usvg.Tree.fromStrAsync(text, options?, resolvers?, signal?)` /
+  `fromDataAsync` / `toStringAsync` (a signal in an earlier position throws a
+  `TypeError`),
   `resvg.renderAsync` / `renderNodeAsync`, `tiny_skia.Pixmap.encodePngAsync`,
   `fontdb.Database.loadSystemFontsAsync` / `loadFontsDirAsync`. A pixmap an
   async call draws on is in use until it settles: any other use throws
@@ -209,8 +216,8 @@ TypeScript narrows on `kind`:
 import { usvg, fontdb, tiny_skia, resvg } from 'resvg-napi'
 
 const db = new fontdb.Database()
-db.loadSystemFonts()                      // usvg's default database is empty
-const tree = usvg.Tree.fromStr(svg, { fontdb: db })
+db.loadSystemFonts()
+const tree = usvg.Tree.fromStr(svg, {}, { font: new usvg.FontdbResolver(db) })
 const n = tree.nodeById('surname')        // { kind: 'group' | 'path' | 'image' | 'text', value }
 if (n?.kind === 'path') n.value.fill()    // fill, stroke, data(), boxes
 if (n?.kind === 'text') n.value.chunks()  // chunks, layouted spans, positioned glyphs, decoration
@@ -233,9 +240,9 @@ span.decoration.underline?.fill?.paint  // …and .overline, .lineThrough
 
 Definitions hold nodes too: `tree.patterns()`, `tree.masks()` and
 `tree.clipPaths()` (or `group.clipPath()`, `group.mask()`) each have `root()`,
-the group of their content, and so does what an `feImage` primitive draws: a
-filter's `primitives()`, where `kind.type === 'image'`, carry a
-`usvg.FilterImage`, whose `root` is that group. An `<image>` that embeds an
+the group of their content. A filter's `nodes()` are `filtra_types.Node`s;
+an `feImage`'s `primitive` is `{ type: 'image', value }`, `value` the
+`usvg.Group` it draws. An `<image>` that embeds an
 SVG has the document as a `usvg.Tree`: `image.kind()` is
 `{ type: 'svg', value: tree }`.
 
@@ -269,7 +276,7 @@ else paint?.id                             // the gradient or pattern it names
 
 Every union has a named type in its namespace, as `usvg.Node` does:
 `usvg.Paint`, `usvg.ImageKind`, `tiny_skia.PathSegment`, the filter
-primitives' `usvg.Kind`; `index.d.ts` lists the rest.
+primitives' `filtra_types.Primitive`; `index.d.ts` lists the rest.
 
 ## Untrusted SVG
 
@@ -285,8 +292,8 @@ const images = new guard.ImageHrefResolver({
   images: { 'logo.png': logoBytes }, // tried first, by href
   resourcesDir: '/srv/templates',    // files only from here (resourcesRoot widens it)
 })
-const fonts = new guard.FontResolver()
-const tree = usvg.Tree.fromStr(svg, { fontdb: db, imageHrefResolver: images, fontResolver: fonts })
+const fonts = new guard.FontResolver(db) // db: a fontdb.Database; none, no fonts
+const tree = usvg.Tree.fromStr(svg, {}, { imageHref: images, font: fonts })
 images.misses() // hrefs nothing resolved: ['photo.jpg']
 fonts.misses()  // named families the database lacks: ['Brand Sans']
 ```
@@ -334,8 +341,12 @@ and the generic-family setters. A `fontdb.FaceInfo` reports its `families`
 (`[name, language]` pairs, English (US) first: `face.families[0][0]` is the
 name `fontFamily` takes), `postScriptName`, `weight`, `style` (`'normal' |
 'italic' | 'oblique'`), `stretch` and whether it is `monospaced`. A parse
-shares the database rather than copying it; writing to it afterwards copies
-it first. The helpers' `pendingFonts` names the families a document wanted
+reaches fonts through a resolver made over the database
+(`new usvg.FontdbResolver(db)`, `new guard.FontResolver(db)`), which shares
+it rather than copying it; writing to the database afterwards copies it
+first, so the resolver keeps the faces it was made with. A glyph's `font` is
+an opaque `usvg.FontKey`: `tree.font(key)` is the `usvg.FontData` that drew
+it, `asBytes()` its bytes. The helpers' `pendingFonts` names the families a document wanted
 and did not get; `pendingImages` does the same for hrefs.
 
 A face is named by its `fontdb.ID` (`face.id`): `db.face(id)`,
@@ -398,7 +409,7 @@ without a language.
 
 ## Conformance
 
-resvg's own test corpus, rendered through these bindings: **1772 of 1774 match**
+resvg's own test corpus, rendered through these bindings: **1812 of 1814 match**
 the reference PNGs upstream asserts on, within 1/255 per channel — a tolerance
 measured rather than chosen, with the reason recorded in
 [`scripts/conformance.mts`](scripts/conformance.mts). The two that differ,

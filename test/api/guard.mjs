@@ -1,6 +1,7 @@
 // The `guard` providers (ADR 0001, "Safety"; ADR 0002, Q26; step 10 of
-// docs/migration-0.10.md): `usvg.Options.imageHrefResolver` and
-// `fontResolver` take a `guard.ImageHrefResolver` and a `guard.FontResolver`.
+// docs/migration-0.10.md): `usvg.Resolvers.imageHref` and `font`, the
+// parse's third argument, take a `guard.ImageHrefResolver` and a
+// `guard.FontResolver`.
 // Without them the raw API resolves as Rust does, reading any path: the
 // first test shows it, so that the opt-in is real. The helpers pass a fresh
 // one of each to every parse (test/helpers/parse.mjs, test/images.mjs,
@@ -42,7 +43,7 @@ function pixel(tree) {
 /** Parses `svg` with a fresh resolver of `options`: the tree and its misses. */
 function guarded(svg, options, parse = {}) {
   const imageHrefResolver = new guard.ImageHrefResolver(options);
-  const tree = usvg.Tree.fromStr(svg, { ...parse, imageHrefResolver });
+  const tree = usvg.Tree.fromStr(svg, parse, { imageHref: imageHrefResolver });
   return { tree, misses: imageHrefResolver.misses() };
 }
 
@@ -140,7 +141,7 @@ test('a FIFO is refused, not read (Linux: mkfifo)', { skip: process.platform !==
     const { usvg, guard } = require(${JSON.stringify(createRequire(import.meta.url).resolve('../../index.js'))});
     const doc = ${doc};
     const r = new guard.ImageHrefResolver({ resourcesDir: ${JSON.stringify(dir)} });
-    usvg.Tree.fromStr(doc('pipe.png'), { imageHrefResolver: r });
+    usvg.Tree.fromStr(doc('pipe.png'), {}, { imageHref: r });
     process.stdout.write(JSON.stringify(r.misses()));`;
   const child = spawnSync(process.execPath, ['-e', script], { timeout: 5000, encoding: 'utf8' });
   assert.equal(child.signal, null, 'parse blocked reading a stream');
@@ -213,15 +214,42 @@ test('guard.FontResolver records the named families the database lacks', () => {
   const text = (families) => `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30">
     <text x="2" y="22" font-family="${families}" font-size="20">Hi</text>
     <text x="2" y="22" font-family="Ghost Two" font-size="20">Hi</text></svg>`;
-  const fontResolver = new guard.FontResolver();
-  usvg.Tree.fromStr(text("'Ghost One', 'IBM Plex Sans', sans-serif"), { fontdb: db, fontResolver });
+  const fontResolver = new guard.FontResolver(db);
+  usvg.Tree.fromStr(text("'Ghost One', 'IBM Plex Sans', sans-serif"), {}, { font: fontResolver });
   // Generic families always map to something; a known family is no miss.
   assert.deepEqual(fontResolver.misses(), ['Ghost One', 'Ghost Two']);
   // Font selection is usvg's own: the text still lays out with the known face.
-  const fresh = new guard.FontResolver();
-  const tree = usvg.Tree.fromStr(text('IBM Plex Sans'), { fontdb: db, fontResolver: fresh });
+  const fresh = new guard.FontResolver(db);
+  const tree = usvg.Tree.fromStr(text('IBM Plex Sans'), {}, { font: fresh });
   assert.deepEqual(fresh.misses(), ['Ghost Two']);
   assert.equal(tree.root().children()[0].kind, 'text');
+  // No database: every named family is a miss, and nothing is drawn.
+  const none = new guard.FontResolver();
+  usvg.Tree.fromStr(text('IBM Plex Sans'), {}, { font: none });
+  assert.deepEqual(none.misses(), ['IBM Plex Sans', 'Ghost Two']);
+});
+
+test('guard.FontResolver over system-like fonts: a fallback is still a miss', () => {
+  // As a system database is: faces for the generic families, so usvg always
+  // finds something to draw with. A named family the database lacks is drawn
+  // with the serif face, and still reported.
+  const db = new fontdb.Database();
+  db.loadFontData(FONT);
+  db.setSerifFamily('IBM Plex Sans');
+  db.setSansSerifFamily('IBM Plex Sans');
+  const svg = (family) => `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30">
+    <text id="t" x="2" y="22" font-family="${family}" font-size="20">Hi</text></svg>`;
+  const missing = new guard.FontResolver(db);
+  const fellBack = usvg.Tree.fromStr(svg('Helvetica Neue'), {}, { font: missing });
+  assert.deepEqual(missing.misses(), ['Helvetica Neue']);
+  assert.ok(fellBack.nodeById('t'), 'drawn with the fallback face');
+  const present = new guard.FontResolver(db);
+  usvg.Tree.fromStr(svg('IBM Plex Sans'), {}, { font: present });
+  assert.deepEqual(present.misses(), []);
+  // Generic families are never misses.
+  const generic = new guard.FontResolver(db);
+  usvg.Tree.fromStr(svg('serif'), {}, { font: generic });
+  assert.deepEqual(generic.misses(), []);
 });
 
 test('async: the resolvers go to the worker, their misses are read after await', async () => {
@@ -229,29 +257,35 @@ test('async: the resolvers go to the worker, their misses are read after await',
   const imageHrefResolver = new guard.ImageHrefResolver({ resourcesDir: inside });
   const fontResolver = new guard.FontResolver();
   const svg = doc(secret).replace('</svg>', '<text font-family="Ghost">x</text></svg>');
-  const tree = await usvg.Tree.fromDataAsync(Buffer.from(svg), { imageHrefResolver, fontResolver });
+  const tree = await usvg.Tree.fromDataAsync(Buffer.from(svg), {}, { imageHref: imageHrefResolver, font: fontResolver });
   assert.deepEqual(pixel(tree), [0, 0, 0, 0], 'the fence holds on the worker');
   assert.deepEqual(imageHrefResolver.misses(), [secret]);
   assert.deepEqual(fontResolver.misses(), ['Ghost']);
   const supplied = new guard.ImageHrefResolver({ images: { logo: RED } });
-  assert.deepEqual(pixel(await usvg.Tree.fromStrAsync(doc('logo'), { imageHrefResolver: supplied })), [255, 0, 0, 255]);
+  assert.deepEqual(pixel(await usvg.Tree.fromStrAsync(doc('logo'), {}, { imageHref: supplied })), [255, 0, 0, 255]);
 });
 
 test('one instance per parse: reused, it lists the misses of every parse', async () => {
   const shared = new guard.ImageHrefResolver();
   await Promise.all([
-    usvg.Tree.fromStrAsync(doc('a.png'), { imageHrefResolver: shared }),
-    usvg.Tree.fromStrAsync(doc('b.png'), { imageHrefResolver: shared }),
+    usvg.Tree.fromStrAsync(doc('a.png'), {}, { imageHref: shared }),
+    usvg.Tree.fromStrAsync(doc('b.png'), {}, { imageHref: shared }),
   ]);
   assert.deepEqual(shared.misses().sort(), ['a.png', 'b.png']);
 });
 
 test('a provider field takes its class only, and not once disposed', () => {
-  assert.throws(() => usvg.Tree.fromStr(doc('x'), { imageHrefResolver: new guard.FontResolver() }));
-  assert.throws(() => usvg.Tree.fromStr(doc('x'), { fontResolver: new guard.ImageHrefResolver() }));
-  assert.throws(() => usvg.Tree.fromStr(doc('x'), { imageHrefResolver: {} }));
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { imageHref: new guard.FontResolver() }));
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { font: new guard.ImageHrefResolver() }));
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { imageHref: {} }));
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { font: {} }));
+  // Either font resolver is taken.
+  usvg.Tree.fromStr(doc('x'), {}, { font: new usvg.FontdbResolver(new fontdb.Database()) });
   const r = new guard.ImageHrefResolver({ images: { x: RED } });
   r.dispose();
-  assert.throws(() => usvg.Tree.fromStr(doc('x'), { imageHrefResolver: r }), { code: 'Disposed' });
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { imageHref: r }), { code: 'Disposed' });
+  const f = new guard.FontResolver();
+  f.dispose();
+  assert.throws(() => usvg.Tree.fromStr(doc('x'), {}, { font: f }), { code: 'Disposed' });
   assert.throws(() => r.misses(), { code: 'Disposed', message: 'this ImageHrefResolver was disposed' });
 });

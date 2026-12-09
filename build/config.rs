@@ -9,7 +9,7 @@
 //! (`crates`), the index bounds, and the allowlists of classes, functions and
 //! async twins.
 
-use napi_gen::{Config, Converter, Crate, HandWritten, Iterated, Provider, Role};
+use napi_gen::{Config, Converter, Crate, HandWritten, Instantiate, Iterated, Provider, Role};
 
 /// What the generic phases (`napi-gen`) read: resvg's answers to its questions.
 pub const GEN: Config = Config {
@@ -33,6 +33,17 @@ pub const GEN: Config = Config {
             pkgs: &["fontdb"],
             root: "usvg::fontdb",
             ns: "fontdb",
+            ..Crate::EMPTY
+        },
+        // The filter graph's types, generic over what an `feImage` holds:
+        // usvg re-exports the crate, and its `filter::Filter` derefs to a
+        // `filtra_types::Filter<Group>` (see `instantiate`). Their own
+        // namespace: `filtra_types.Filter` is not `usvg.filter.Filter`, and
+        // its `Color` and `Rect` are not tiny-skia's.
+        Crate {
+            pkgs: &["filtra_types"],
+            root: "usvg::filtra_types",
+            ns: "filtra_types",
             ..Crate::EMPTY
         },
         // Parsed only for the classes and functions listed below, never for
@@ -91,25 +102,18 @@ pub const GEN: Config = Config {
     // what the listed members take by `&`. `usvg.Options` and
     // `usvg.WriteOptions` (ADR 0002, Q15): what `usvg.Tree` parses with, and
     // what `toString()` writes with. Every field optional, the rest from
-    // usvg's `Default` -- an empty font database, Times New Roman, the default
-    // resolvers. The raw API follows Rust (Q10, Q27).
+    // usvg's `Default` -- Times New Roman, 96 dpi. `usvg.Resolvers`, the
+    // parse's third argument, the same: left out, usvg's default resolvers.
+    // The raw API follows Rust (Q10, Q27).
     // `fontdb.Query` too, the same shape: `Database.query` takes one, its
     // `families` a list of `fontdb.Family` (`{ type, value }`).
     option_objects: &[],
     // Option fields with no JS form, supplied by a class instance (Q26, Q27).
-    // `Options::fontdb` takes a `fontdb.Database`, whose `Arc` is shared, not
-    // copied: derived from the class, documented here. The resolvers take the
-    // hand-written `guard` providers (src/guard.rs): left out, usvg's default
-    // resolvers apply, which read any path and decode any image, as in Rust
-    // (Q10).
+    // The resolvers take the hand-written `guard` providers (src/guard.rs),
+    // or for fonts a `usvg.FontdbResolver`, derived (it implements
+    // `FontResolver`): left out, usvg's defaults apply, which read any path
+    // and decode any image, and select no font at all, as in Rust (Q10).
     providers: &[
-        Provider {
-            ty: "Arc<fontdb::Database>",
-            doc: "A `fontdb.Database`, shared with the parse rather than copied.\n\
-                  Left out, the database is empty, as in Rust: text then renders\n\
-                  nothing. Load fonts into a `fontdb.Database` and pass it here.",
-            ..Provider::DOC
-        },
         Provider {
             ty: "ImageHrefResolver<'a>",
             class: "GuardImageHrefResolver",
@@ -120,12 +124,18 @@ pub const GEN: Config = Config {
                   an `<image href>` names and decodes any image. Do not parse\n\
                   untrusted SVG without one. One instance per parse.",
         },
+        // `Resolvers::font`, a `&dyn FontResolver`, keyed by the trait: the
+        // hand-written `guard.FontResolver`, and `usvg.FontdbResolver`,
+        // derived. The parse holds the resolver's `Arc` for its duration.
         Provider {
-            ty: "FontResolver<'a>",
+            ty: "FontResolver",
             class: "GuardFontResolver",
             provide: "v.resolver()?",
-            doc: "A `guard.FontResolver`, recording the named families the\n\
-                  database lacks. Left out, usvg's default selection applies.",
+            doc: "A `guard.FontResolver` over a `fontdb.Database`, recording the\n\
+                  named families the database lacks, or a `usvg.FontdbResolver`.\n\
+                  Either keeps its database as it was when made: a font loaded\n\
+                  into the database later (copy on write) is not seen by it.\n\
+                  Left out, no font is selected, as in Rust: text renders nothing.",
         },
         // `Options::default_size` is a `tiny_skia.Size` (Q39), which has no
         // `fromObject` (its fields are private): JS builds one with
@@ -180,6 +190,9 @@ pub const GEN: Config = Config {
     features: &[
         ("text", "true"),
         ("fs", "true"),
+        // usvg's own, `FontdbResolver::system`: Cargo.toml turns it on for
+        // every target.
+        ("system-fonts", "true"),
         ("memmap", "not(target_family = \"wasm\")"),
         // tiny-skia's PNG codec; resvg turns it on, on every target.
         ("png-format", "true"),
@@ -198,6 +211,9 @@ pub const GEN: Config = Config {
     classes: &[
         ("usvg::fontdb", "Database"),
         ("usvg::fontdb", "ID"),
+        ("usvg", "FontdbResolver"),
+        ("usvg", "FontKey"),
+        ("usvg", "FontData"),
         ("tiny_skia", "Pixmap"),
         ("tiny_skia", "Color"),
         ("tiny_skia", "IntSize"),
@@ -250,6 +266,22 @@ pub const GEN: Config = Config {
         ("usvg::fontdb", "Database::load_system_fonts"),
         ("usvg::fontdb", "Database::load_fonts_dir"),
     ],
-    // No generic type upstream needs an instantiation yet.
-    instantiate: &[],
+    // The filter graph of `filtra_types` is generic over what an `feImage`
+    // primitive holds; usvg's is a `Group` of the same tree, so
+    // `filtra_types.Primitive`'s `image` variant is a `usvg.Group` borrowed
+    // from it, as the other nodes are.
+    instantiate: &[
+        Instantiate {
+            ty: "Filter",
+            params: &[("I", "usvg::Group")],
+        },
+        Instantiate {
+            ty: "Node",
+            params: &[("I", "usvg::Group")],
+        },
+        Instantiate {
+            ty: "Primitive",
+            params: &[("I", "usvg::Group")],
+        },
+    ],
 };

@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import binding from '../../index.js';
 import helpers, { createHelpers, parse, parseAsync, renderPng, systemFonts, systemFontsAsync } from '../../helpers.mjs';
+import { guardedParse } from '../../helpers.browser.mjs';
 
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
 /** A 20x20 PNG of one colour. */
 function png(r, g, b) {
@@ -81,7 +82,6 @@ test('the guard is the default: a file outside resourcesDir is not read', () => 
 });
 
 test('a resolver of your own is used, not disposed, and reports through parse', () => {
-  const { guard } = binding;
   const images = new guard.ImageHrefResolver({ images: { a: RED } });
   const fonts = new guard.FontResolver();
   const out = parse(doc('a', 'b'), { imageHrefResolver: images, fontResolver: fonts });
@@ -112,18 +112,28 @@ test('SVGZ: refused before parsing, with advice (#167)', async () => {
   assert.throws(() => parse(42), TypeError);
 });
 
-test('fonts: a database, files and buffers, or the system fonts', () => {
+test('fonts: a database, files and buffers, or the system fonts', async () => {
   const text = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text x="2" y="15" font-family="IBM Plex Sans">hi</text></svg>';
   const db = new fontdb.Database();
   db.loadFontData(FONT);
   assert.deepEqual(parse(text, { fonts: db }).pendingFonts, []);
-  assert.deepEqual(parse(text, { fontdb: db }).pendingFonts, [], 'usvg\'s name for it');
+  // A resolver of one's own: usvg's fontdb one reports no misses, a guard one
+  // its own.
+  assert.deepEqual(parse(text, { fontResolver: new usvg.FontdbResolver(new fontdb.Database()) }).pendingFonts, []);
+  assert.deepEqual(parse(text, { fontResolver: new guard.FontResolver() }).pendingFonts, ['IBM Plex Sans']);
+  assert.deepEqual(parse(text, { fontResolver: new guard.FontResolver(db) }).pendingFonts, []);
   assert.deepEqual(parse(text, { fonts: [FONT] }).pendingFonts, []);
   const file = fileURLToPath(new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url));
   if (existsSync(file)) assert.deepEqual(parse(text, { fonts: [file] }).pendingFonts, []);
   assert.deepEqual(parse(text, { fonts: [] }).pendingFonts, ['IBM Plex Sans'], 'an empty list is no fonts');
   assert.ok(renderPng(text, { fonts: db }).equals(renderPng(text, { fonts: [FONT] })));
   assert.throws(() => parse(text, { fonts: 'x' }), TypeError);
+  // With a resolver of one's own, `fonts` is not read: nothing is loaded.
+  assert.deepEqual(parse(text, { fonts: 'x', fontResolver: new guard.FontResolver(db) }).pendingFonts, []);
+  // The option resvg 0.51 removed is refused, not ignored.
+  assert.throws(() => parse(text, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
+  await assert.rejects(parseAsync(text, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
+  assert.throws(() => guardedParse(binding, { fontdb: db }), { name: 'TypeError', message: /^fontdb: removed/ });
   // No `fonts`: the system's, one database shared.
   assert.ok(systemFonts() instanceof fontdb.Database);
   assert.equal(systemFonts(), systemFonts());

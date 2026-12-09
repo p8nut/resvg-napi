@@ -5,6 +5,18 @@
 // `[Symbol.dispose]` is set when the module loads, only where the
 // runtime has the symbol.
 
+export declare namespace filtra_types {
+  export interface DiffuseLighting {
+    [Symbol.dispose](): void
+  }
+  export interface Node {
+    [Symbol.dispose](): void
+  }
+  export interface SpecularLighting {
+    [Symbol.dispose](): void
+  }
+}
+
 export declare namespace fontdb {
   export interface Database {
     [Symbol.dispose](): void
@@ -87,7 +99,13 @@ export declare namespace usvg {
   export interface Filter {
     [Symbol.dispose](): void
   }
-  export interface FilterImage {
+  export interface FontData {
+    [Symbol.dispose](): void
+  }
+  export interface FontKey {
+    [Symbol.dispose](): void
+  }
+  export interface FontdbResolver {
     [Symbol.dispose](): void
   }
   export interface Group {
@@ -121,9 +139,6 @@ export declare namespace usvg {
     [Symbol.dispose](): void
   }
   export interface PositionedGlyph {
-    [Symbol.dispose](): void
-  }
-  export interface Primitive {
     [Symbol.dispose](): void
   }
   export interface RadialGradient {
@@ -220,6 +235,464 @@ export declare function setLogLevel(level: 'off' | 'error' | 'warn' | 'info' | '
  * and thread: concurrent work interleaves here.
  */
 export declare function takeLogs(): Array<string>
+
+export declare namespace filtra_types {
+  /** Read-only view of a `DiffuseLighting`. */
+  export class DiffuseLighting {
+    private constructor()
+    get surfaceScale(): number
+    get diffuseConstant(): number
+    get kernelUnitLength(): [number, number] | null
+    get lightingColor(): filtra_types.Color
+    get lightSource(): filtra_types.LightSource
+    /**
+     * Drops this instance's value now, not at garbage collection: every later
+     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
+     * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /** Read-only view of a `filtra_types::Node`. */
+  export class Node {
+    private constructor()
+    get primitive(): filtra_types.Primitive
+    get inputs(): Array<filtra_types.Input>
+    get subregion(): filtra_types.Subregion
+    get colorInterpolation(): filtra_types.ColorInterpolation
+    /**
+     * Drops this instance's value now, not at garbage collection: every later
+     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
+     * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /** Read-only view of a `SpecularLighting`. */
+  export class SpecularLighting {
+    private constructor()
+    get surfaceScale(): number
+    get specularConstant(): number
+    get specularExponent(): number
+    get kernelUnitLength(): [number, number] | null
+    get lightingColor(): filtra_types.Color
+    get lightSource(): filtra_types.LightSource
+    /**
+     * Drops this instance's value now, not at garbage collection: every later
+     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
+     * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /** Plain view of a `Blend`. */
+  export interface Blend {
+    mode: filtra_types.BlendMode
+    noComposite: boolean
+  }
+  /** A blend mode from Compositing and Blending Level 1. */
+  export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'colorDodge' | 'colorBurn' | 'hardLight' | 'softLight' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity'
+  /** Plain view of a `filtra_types::Color`. */
+  export interface Color {
+    r: number
+    g: number
+    b: number
+    a: number
+  }
+  /** A color or alpha channel of an image. */
+  export type ColorChannel = 'r' | 'g' | 'b' | 'a'
+  /** The color space a filter primitive operates in (`color-interpolation-filters`). */
+  export type ColorInterpolation = 'auto' | 'srgb' | 'linearRgb'
+  /** Any variant of `ColorMatrix`. */
+  export type ColorMatrix = filtra_types.ColorMatrixPlain | filtra_types.ColorMatrixMatrix | filtra_types.ColorMatrixSaturate | filtra_types.ColorMatrixHueRotate
+  /** `ColorMatrix::HueRotate`. */
+  export interface ColorMatrixHueRotate {
+    /** Discriminant. Narrow on this. */
+    type: 'hueRotate'
+    value: number
+  }
+  /** `ColorMatrix::Matrix`. */
+  export interface ColorMatrixMatrix {
+    /** Discriminant. Narrow on this. */
+    type: 'matrix'
+    value: Array<number>
+  }
+  /** The payload-free variants of `ColorMatrix`. */
+  export interface ColorMatrixPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'luminanceToAlpha'
+  }
+  /** `ColorMatrix::Saturate`. */
+  export interface ColorMatrixSaturate {
+    /** Discriminant. Narrow on this. */
+    type: 'saturate'
+    value: number
+  }
+  /** Plain view of a `ComponentTransfer`. */
+  export interface ComponentTransfer {
+    red: filtra_types.TransferFunction
+    green: filtra_types.TransferFunction
+    blue: filtra_types.TransferFunction
+    alpha: filtra_types.TransferFunction
+  }
+  /** Plain view of a `Composite`. */
+  export interface Composite {
+    operator: filtra_types.CompositeOperator
+  }
+  /** Any variant of `CompositeOperator`. */
+  export type CompositeOperator = filtra_types.CompositeOperatorPlain | filtra_types.CompositeOperatorArithmetic
+  /** `CompositeOperator::Arithmetic`. */
+  export interface CompositeOperatorArithmetic {
+    /** Discriminant. Narrow on this. */
+    type: 'arithmetic'
+    k1: number
+    k2: number
+    k3: number
+    k4: number
+  }
+  /** The payload-free variants of `CompositeOperator`. */
+  export interface CompositeOperatorPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'over' | 'in' | 'out' | 'atop' | 'xor' | 'lighter'
+  }
+  /** Plain view of a `ConvolveMatrix`. */
+  export interface ConvolveMatrix {
+    orderX: number
+    orderY: number
+    kernel: Array<number>
+    divisor?: number
+    bias: number
+    targetX?: number
+    targetY?: number
+    edgeMode: filtra_types.EdgeMode
+    kernelUnitLength?: [number, number]
+    preserveAlpha: boolean
+  }
+  /** Plain view of a `DisplacementMap`. */
+  export interface DisplacementMap {
+    scale: number
+    xChannel: filtra_types.ColorChannel
+    yChannel: filtra_types.ColorChannel
+  }
+  /** Plain view of a `DistantLight`. */
+  export interface DistantLight {
+    azimuth: number
+    elevation: number
+  }
+  /** Plain view of a `DropShadow`. */
+  export interface DropShadow {
+    dx: number
+    dy: number
+    stdDevX: number
+    stdDevY: number
+    color: filtra_types.Color
+    opacity: number
+  }
+  /** How an input is extended beyond its borders (`edgeMode`). */
+  export type EdgeMode = 'duplicate' | 'wrap' | 'mirror' | 'none'
+  /** Any variant of `FilterFunction`. */
+  export type FilterFunction = filtra_types.FilterFunctionBlur | filtra_types.FilterFunctionBrightness | filtra_types.FilterFunctionContrast | filtra_types.FilterFunctionDropShadow | filtra_types.FilterFunctionGrayscale | filtra_types.FilterFunctionHueRotate | filtra_types.FilterFunctionInvert | filtra_types.FilterFunctionOpacity | filtra_types.FilterFunctionSaturate | filtra_types.FilterFunctionSepia
+  /** `FilterFunction::Blur`. */
+  export interface FilterFunctionBlur {
+    /** Discriminant. Narrow on this. */
+    type: 'blur'
+    value: number
+  }
+  /** `FilterFunction::Brightness`. */
+  export interface FilterFunctionBrightness {
+    /** Discriminant. Narrow on this. */
+    type: 'brightness'
+    value: number
+  }
+  /** `FilterFunction::Contrast`. */
+  export interface FilterFunctionContrast {
+    /** Discriminant. Narrow on this. */
+    type: 'contrast'
+    value: number
+  }
+  /** `FilterFunction::DropShadow`. */
+  export interface FilterFunctionDropShadow {
+    /** Discriminant. Narrow on this. */
+    type: 'dropShadow'
+    dx: number
+    dy: number
+    stdDev: number
+    color: filtra_types.Color
+  }
+  /** `FilterFunction::Grayscale`. */
+  export interface FilterFunctionGrayscale {
+    /** Discriminant. Narrow on this. */
+    type: 'grayscale'
+    value: number
+  }
+  /** `FilterFunction::HueRotate`. */
+  export interface FilterFunctionHueRotate {
+    /** Discriminant. Narrow on this. */
+    type: 'hueRotate'
+    value: number
+  }
+  /** `FilterFunction::Invert`. */
+  export interface FilterFunctionInvert {
+    /** Discriminant. Narrow on this. */
+    type: 'invert'
+    value: number
+  }
+  /** `FilterFunction::Opacity`. */
+  export interface FilterFunctionOpacity {
+    /** Discriminant. Narrow on this. */
+    type: 'opacity'
+    value: number
+  }
+  /** `FilterFunction::Saturate`. */
+  export interface FilterFunctionSaturate {
+    /** Discriminant. Narrow on this. */
+    type: 'saturate'
+    value: number
+  }
+  /** `FilterFunction::Sepia`. */
+  export interface FilterFunctionSepia {
+    /** Discriminant. Narrow on this. */
+    type: 'sepia'
+    value: number
+  }
+  /** Plain view of a `Flood`. */
+  export interface Flood {
+    color: filtra_types.Color
+    opacity: number
+  }
+  /** Plain view of a `GaussianBlur`. */
+  export interface GaussianBlur {
+    stdDevX: number
+    stdDevY: number
+    edgeMode: filtra_types.EdgeMode
+  }
+  /** Any variant of `Input`. */
+  export type Input = filtra_types.InputPlain | filtra_types.InputResult
+  /** The payload-free variants of `Input`. */
+  export interface InputPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'sourceGraphic' | 'sourceAlpha'
+  }
+  /** `Input::Result`. */
+  export interface InputResult {
+    /** Discriminant. Narrow on this. */
+    type: 'result'
+    value: number
+  }
+  /** Any variant of `LightSource`. */
+  export type LightSource = filtra_types.LightSourceDistant | filtra_types.LightSourcePoint | filtra_types.LightSourceSpot
+  /** `LightSource::Distant`. */
+  export interface LightSourceDistant {
+    /** Discriminant. Narrow on this. */
+    type: 'distant'
+    value: filtra_types.DistantLight
+  }
+  /** `LightSource::Point`. */
+  export interface LightSourcePoint {
+    /** Discriminant. Narrow on this. */
+    type: 'point'
+    value: filtra_types.PointLight
+  }
+  /** `LightSource::Spot`. */
+  export interface LightSourceSpot {
+    /** Discriminant. Narrow on this. */
+    type: 'spot'
+    value: filtra_types.SpotLight
+  }
+  /** Plain view of a `Morphology`. */
+  export interface Morphology {
+    operator: filtra_types.MorphologyOperator
+    radiusX: number
+    radiusY: number
+  }
+  /** Whether a [`Morphology`] thins or fattens the input. */
+  export type MorphologyOperator = 'erode' | 'dilate'
+  /** Plain view of a `Offset`. */
+  export interface Offset {
+    dx: number
+    dy: number
+  }
+  /** Plain view of a `PointLight`. */
+  export interface PointLight {
+    x: number
+    y: number
+    z: number
+  }
+  /** Any variant of `Primitive`. */
+  export type Primitive = filtra_types.PrimitiveBlend | filtra_types.PrimitiveColorMatrix | filtra_types.PrimitiveComponentTransfer | filtra_types.PrimitiveComposite | filtra_types.PrimitiveConvolveMatrix | filtra_types.PrimitiveDiffuseLighting | filtra_types.PrimitiveDisplacementMap | filtra_types.PrimitiveDropShadow | filtra_types.PrimitiveFlood | filtra_types.PrimitiveGaussianBlur | filtra_types.PrimitiveImage | filtra_types.PrimitiveMerge | filtra_types.PrimitiveMorphology | filtra_types.PrimitiveOffset | filtra_types.PrimitiveSpecularLighting | filtra_types.PrimitiveTile | filtra_types.PrimitiveTurbulence
+  /** `Primitive::Blend`. */
+  export interface PrimitiveBlend {
+    /** Discriminant. Narrow on this. */
+    type: 'blend'
+    value: filtra_types.Blend
+  }
+  /** `Primitive::ColorMatrix`. */
+  export interface PrimitiveColorMatrix {
+    /** Discriminant. Narrow on this. */
+    type: 'colorMatrix'
+    value: filtra_types.ColorMatrix
+  }
+  /** `Primitive::ComponentTransfer`. */
+  export interface PrimitiveComponentTransfer {
+    /** Discriminant. Narrow on this. */
+    type: 'componentTransfer'
+    value: filtra_types.ComponentTransfer
+  }
+  /** `Primitive::Composite`. */
+  export interface PrimitiveComposite {
+    /** Discriminant. Narrow on this. */
+    type: 'composite'
+    value: filtra_types.Composite
+  }
+  /** `Primitive::ConvolveMatrix`. */
+  export interface PrimitiveConvolveMatrix {
+    /** Discriminant. Narrow on this. */
+    type: 'convolveMatrix'
+    value: filtra_types.ConvolveMatrix
+  }
+  /** `Primitive::DiffuseLighting`. */
+  export interface PrimitiveDiffuseLighting {
+    /** Discriminant. Narrow on this. */
+    type: 'diffuseLighting'
+    value: filtra_types.DiffuseLighting
+  }
+  /** `Primitive::DisplacementMap`. */
+  export interface PrimitiveDisplacementMap {
+    /** Discriminant. Narrow on this. */
+    type: 'displacementMap'
+    value: filtra_types.DisplacementMap
+  }
+  /** `Primitive::DropShadow`. */
+  export interface PrimitiveDropShadow {
+    /** Discriminant. Narrow on this. */
+    type: 'dropShadow'
+    value: filtra_types.DropShadow
+  }
+  /** `Primitive::Flood`. */
+  export interface PrimitiveFlood {
+    /** Discriminant. Narrow on this. */
+    type: 'flood'
+    value: filtra_types.Flood
+  }
+  /** `Primitive::GaussianBlur`. */
+  export interface PrimitiveGaussianBlur {
+    /** Discriminant. Narrow on this. */
+    type: 'gaussianBlur'
+    value: filtra_types.GaussianBlur
+  }
+  /** `Primitive::Image`. */
+  export interface PrimitiveImage {
+    /** Discriminant. Narrow on this. */
+    type: 'image'
+    value: usvg.Group
+  }
+  /** `Primitive::Merge`. */
+  export interface PrimitiveMerge {
+    /** Discriminant. Narrow on this. */
+    type: 'merge'
+  }
+  /** `Primitive::Morphology`. */
+  export interface PrimitiveMorphology {
+    /** Discriminant. Narrow on this. */
+    type: 'morphology'
+    value: filtra_types.Morphology
+  }
+  /** `Primitive::Offset`. */
+  export interface PrimitiveOffset {
+    /** Discriminant. Narrow on this. */
+    type: 'offset'
+    value: filtra_types.Offset
+  }
+  /** `Primitive::SpecularLighting`. */
+  export interface PrimitiveSpecularLighting {
+    /** Discriminant. Narrow on this. */
+    type: 'specularLighting'
+    value: filtra_types.SpecularLighting
+  }
+  /** `Primitive::Tile`. */
+  export interface PrimitiveTile {
+    /** Discriminant. Narrow on this. */
+    type: 'tile'
+  }
+  /** `Primitive::Turbulence`. */
+  export interface PrimitiveTurbulence {
+    /** Discriminant. Narrow on this. */
+    type: 'turbulence'
+    value: filtra_types.Turbulence
+  }
+  /** Plain view of a `SpotLight`. */
+  export interface SpotLight {
+    x: number
+    y: number
+    z: number
+    pointsAtX: number
+    pointsAtY: number
+    pointsAtZ: number
+    specularExponent: number
+    limitingConeAngle?: number
+  }
+  /** Plain view of a `Subregion`. */
+  export interface Subregion {
+    x?: number
+    y?: number
+    width?: number
+    height?: number
+  }
+  /** Any variant of `TransferFunction`. */
+  export type TransferFunction = filtra_types.TransferFunctionPlain | filtra_types.TransferFunctionTable | filtra_types.TransferFunctionDiscrete | filtra_types.TransferFunctionLinear | filtra_types.TransferFunctionGamma
+  /** `TransferFunction::Discrete`. */
+  export interface TransferFunctionDiscrete {
+    /** Discriminant. Narrow on this. */
+    type: 'discrete'
+    value: Array<number>
+  }
+  /** `TransferFunction::Gamma`. */
+  export interface TransferFunctionGamma {
+    /** Discriminant. Narrow on this. */
+    type: 'gamma'
+    amplitude: number
+    exponent: number
+    offset: number
+  }
+  /** `TransferFunction::Linear`. */
+  export interface TransferFunctionLinear {
+    /** Discriminant. Narrow on this. */
+    type: 'linear'
+    slope: number
+    intercept: number
+  }
+  /** The payload-free variants of `TransferFunction`. */
+  export interface TransferFunctionPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'identity'
+  }
+  /** `TransferFunction::Table`. */
+  export interface TransferFunctionTable {
+    /** Discriminant. Narrow on this. */
+    type: 'table'
+    value: Array<number>
+  }
+  /** Plain view of a `Turbulence`. */
+  export interface Turbulence {
+    baseFrequencyX: number
+    baseFrequencyY: number
+    numOctaves: number
+    seed: number
+    stitchTiles: boolean
+    kind: filtra_types.TurbulenceType
+  }
+  /** The noise function of a [`Turbulence`]. */
+  export type TurbulenceType = 'fractalNoise' | 'turbulence'
+}
 
 export declare namespace fontdb {
   /**
@@ -403,6 +876,7 @@ export declare namespace fontdb {
   }
   /** Read-only view of a `FaceInfo`. */
   export class FaceInfo {
+    private constructor()
     get id(): fontdb.ID
     get source(): fontdb.SourceBinary | fontdb.SourceFile | fontdb.SourceSharedFile
     get index(): number
@@ -442,6 +916,7 @@ export declare namespace fontdb {
    * A `usvg::fontdb::ID`, held by value.
    */
   export class ID {
+    private constructor()
     /**
      * Creates a dummy ID.
      *
@@ -465,6 +940,7 @@ export declare namespace fontdb {
   }
   /** `Source::Binary`. */
   export class SourceBinary {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'binary'
     /** The bytes, as usvg::fontdb holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -482,6 +958,7 @@ export declare namespace fontdb {
   }
   /** `Source::SharedFile`. */
   export class SourceSharedFile {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'sharedFile'
     /** What the variant carries, in order. Bytes are copied out on each read. */
@@ -625,15 +1102,25 @@ export declare namespace fontdb {
 
 export declare namespace guard {
   /**
-   * usvg's font selection, recording the named families the database does
-   * not carry: the provider for `usvg.Options.fontResolver`. Text in such a
-   * family is drawn with a fallback face, or not at all.
+   * usvg's font selection over a `fontdb.Database`, recording the named
+   * families the database does not carry: a provider for
+   * `usvg.Resolvers.font`. Text in such a family is drawn with a fallback
+   * face, or not at all.
    *
-   * `misses()` lists them. Use one instance per parse: an instance used for
-   * several lists the misses of them all.
+   * Every resolver shares the font files it read: a file used by several
+   * parses, or several faces of one collection, is read once while a tree
+   * uses it, and its bytes are freed with the last tree using them.
+   *
+   * `misses()` lists the missing families. Use one instance per parse: an
+   * instance used for several lists the misses of them all.
    */
   export class FontResolver {
-    constructor()
+    /**
+     * Over `db`, shared rather than copied; left out, an empty database,
+     * with which text renders nothing. The resolver keeps the database as it
+     * is now: a font loaded into `db` later (copy on write) is not seen.
+     */
+    constructor(db?: fontdb.Database | undefined | null)
     /**
      * The named families the database lacked, each once, in the order met:
      * during every parse this instance served so far, async ones included
@@ -641,8 +1128,10 @@ export declare namespace guard {
      */
     misses(): Array<string>
     /**
-     * Every later call throws `Disposed`, and so does passing it to a parse.
-     * Harmless twice.
+     * Drops this instance's hold on the database now, not at garbage
+     * collection: every later call throws `Disposed`, and so does passing
+     * it to a parse. A parse already running keeps what it holds. Harmless
+     * twice.
      */
     dispose(): void
     /** Whether `dispose()` has been called. */
@@ -758,6 +1247,7 @@ export declare namespace svgtypes {
    * A `svgtypes::Color`, held by value.
    */
   export class Color {
+    private constructor()
     /** Constructs a new `Color` from RGB values. */
     static newRgb(red: number, green: number, blue: number): Color
     /** Constructs a new `Color` from RGBA values. */
@@ -823,6 +1313,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Color`, held by value.
    */
   export class Color {
+    private constructor()
     /**
      * Creates a new color from 4 components.
      *
@@ -918,6 +1409,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::ColorU8`, held by value.
    */
   export class ColorU8 {
+    private constructor()
     /** Creates a new color. */
     static fromRgba(r: number, g: number, b: number, a: number): tiny_skia.ColorU8
     /** Returns color's red component. */
@@ -960,6 +1452,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntRect`, held by value.
    */
   export class IntRect {
+    private constructor()
     /** Creates a new `IntRect`. */
     static fromXywh(x: number, y: number, width: number, height: number): tiny_skia.IntRect | null
     /** Creates a new `IntRect`. */
@@ -1023,6 +1516,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntSize`, held by value.
    */
   export class IntSize {
+    private constructor()
     /** Creates a new `IntSize` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.IntSize | null
     /** Returns width. */
@@ -1072,6 +1566,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::NonZeroRect`, held by value.
    */
   export class NonZeroRect {
+    private constructor()
     /** Creates new `NonZeroRect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.NonZeroRect | null
     /** Creates new `NonZeroRect`. */
@@ -1231,6 +1726,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Point`, held by value.
    */
   export class Point {
+    private constructor()
     /** Creates a new `Point`. */
     static fromXy(x: number, y: number): tiny_skia.Point
     /** Creates a point at 0x0 position. */
@@ -1321,6 +1817,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColor`, held by value.
    */
   export class PremultipliedColor {
+    private constructor()
     /**
      * Returns color's red component.
      *
@@ -1371,6 +1868,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColorU8`, held by value.
    */
   export class PremultipliedColorU8 {
+    private constructor()
     /**
      * Creates a new premultiplied color.
      *
@@ -1434,6 +1932,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Rect`, held by value.
    */
   export class Rect {
+    private constructor()
     /** Creates new `Rect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.Rect | null
     /** Creates new `Rect`. */
@@ -1523,6 +2022,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Size`, held by value.
    */
   export class Size {
+    private constructor()
     /** Creates a new `Size` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.Size | null
     /** Returns width. */
@@ -1568,6 +2068,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Transform`, held by value.
    */
   export class Transform {
+    private constructor()
     /** Creates an identity transform. */
     static identity(): tiny_skia.Transform
     /**
@@ -1761,6 +2262,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class ClipPath {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -1797,6 +2299,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Fill`. */
   export class Fill {
+    private constructor()
     get paint(): usvg.Paint
     get opacity(): number
     get rule(): usvg.FillRule
@@ -1813,6 +2316,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::filter::Filter`. */
   export class Filter {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -1826,8 +2330,8 @@ export declare namespace usvg {
      * `x`, `y`, `width` and `height` in the SVG.
      */
     rect(): tiny_skia.NonZeroRect
-    /** A list of filter primitives. */
-    primitives(): Array<usvg.Primitive>
+    /** The nodes in document order. */
+    nodes(): Array<filtra_types.Node>
     /**
      * Drops this instance's value now, not at garbage collection: every later
      * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
@@ -1839,13 +2343,77 @@ export declare namespace usvg {
     /** The class name, for `Object.prototype.toString`. */
     get [globalThis.Symbol.toStringTag](): string
   }
-  /** Read-only view of a `filter::Image`. */
-  export class FilterImage {
-    get root(): usvg.Group
+  /**
+   * The data of a font face.
+   *
+   * A shared, read-only `usvg::FontData`.
+   */
+  export class FontData {
+    private constructor()
+    /** Returns the font file. */
+    asBytes(): Buffer
+    /** The index of the face within a font collection, or 0. */
+    get index(): number
     /**
-     * Drops this instance's value now, not at garbage collection: every later
-     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
-     * the symbol, for `using`. Harmless twice.
+     * Drops this instance's reference now, not at garbage collection: every
+     * later call throws `Disposed`. The value lives on while another instance
+     * holds it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
+   * A [`FontResolver`] that selects fonts from a [`fontdb::Database`].
+   *
+   * A shared, read-only `usvg::FontdbResolver`.
+   */
+  export class FontdbResolver {
+    /**
+     * Creates a resolver whose database is created by `load` when text first
+     * needs a font.
+     *
+     * If `load` panics, every later use of the resolver panics as well.
+     */
+    constructor(load: fontdb.Database)
+    /**
+     * Creates a resolver that loads the system fonts when text first needs a
+     * font.
+     */
+    static system(): usvg.FontdbResolver
+    /**
+     * Drops this instance's reference now, not at garbage collection: every
+     * later call throws `Disposed`. The value lives on while another instance
+     * holds it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
+   * Identifies a font face within a [`FontResolver`].
+   *
+   * Keys are chosen by the resolver. A key must refer to the same face for as
+   * long as the resolver is used.
+   *
+   * A `usvg::FontKey`, held by value.
+   */
+  export class FontKey {
+    private constructor()
+    /**
+     * Ends this instance: every later call throws `Disposed`. It holds a copy,
+     * so nothing is freed: this is for uniformity.
+     * Throws `Leased` while an async call is using it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
      */
     dispose(): void
     /** Whether `dispose()` has been called. */
@@ -1865,6 +2433,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Group {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -1997,6 +2566,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Image {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2058,6 +2628,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::GIF`. */
   export class ImageKindGif {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'gif'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2075,6 +2646,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::JPEG`. */
   export class ImageKindJpeg {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'jpeg'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2092,6 +2664,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::PNG`. */
   export class ImageKindPng {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'png'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2109,6 +2682,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::WEBP`. */
   export class ImageKindWebp {
+    private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'webp'
     /** The bytes, as usvg holds them: it does not decode them, and neither does this. Copied out on each read. */
@@ -2126,6 +2700,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::LinearGradient`. */
   export class LinearGradient {
+    private constructor()
     /** `x1` coordinate. */
     x1(): number
     /** `y1` coordinate. */
@@ -2153,6 +2728,8 @@ export declare namespace usvg {
      * `spreadMethod` in SVG.
      */
     spreadMethod(): usvg.SpreadMethod
+    /** The color space stop colors are interpolated in. */
+    colorInterpolation(): usvg.ColorInterpolation
     /** A list of `stop` elements. */
     stops(): Array<usvg.Stop>
     /**
@@ -2175,6 +2752,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Mask {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2194,6 +2772,8 @@ export declare namespace usvg {
      * `mask-type` in SVG.
      */
     kind(): usvg.MaskType
+    /** The color space the luminance of a luminance mask is computed in. */
+    colorInterpolation(): usvg.ColorInterpolation
     /**
      * Additional mask.
      *
@@ -2226,6 +2806,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Path {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2316,6 +2897,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Pattern {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2352,6 +2934,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `PositionedGlyph`. */
   export class PositionedGlyph {
+    private constructor()
     get fontSize(): number
     get transform(): tiny_skia.Transform
     get outlineTransform(): tiny_skia.Transform
@@ -2359,24 +2942,7 @@ export declare namespace usvg {
     get colrTransform(): tiny_skia.Transform
     get id(): number
     get text(): string
-    get font(): fontdb.ID
-    /**
-     * Drops this instance's value now, not at garbage collection: every later
-     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
-     * the symbol, for `using`. Harmless twice.
-     */
-    dispose(): void
-    /** Whether `dispose()` has been called. */
-    get disposed(): boolean
-    /** The class name, for `Object.prototype.toString`. */
-    get [globalThis.Symbol.toStringTag](): string
-  }
-  /** Read-only view of a `Primitive`. */
-  export class Primitive {
-    get rect(): tiny_skia.NonZeroRect
-    get colorInterpolation(): usvg.ColorInterpolation
-    get result(): string
-    get kind(): usvg.Kind
+    get font(): usvg.FontKey
     /**
      * Drops this instance's value now, not at garbage collection: every later
      * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
@@ -2390,6 +2956,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::RadialGradient`. */
   export class RadialGradient {
+    private constructor()
     /** `cx` coordinate. */
     cx(): number
     /** `cy` coordinate. */
@@ -2421,6 +2988,8 @@ export declare namespace usvg {
      * `spreadMethod` in SVG.
      */
     spreadMethod(): usvg.SpreadMethod
+    /** The color space stop colors are interpolated in. */
+    colorInterpolation(): usvg.ColorInterpolation
     /** A list of `stop` elements. */
     stops(): Array<usvg.Stop>
     /**
@@ -2436,6 +3005,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Span`. */
   export class Span {
+    private constructor()
     get fill(): usvg.Fill | null
     get stroke(): usvg.Stroke | null
     get paintOrder(): usvg.PaintOrder
@@ -2460,6 +3030,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Stroke`. */
   export class Stroke {
+    private constructor()
     get paint(): usvg.Paint
     get dasharray(): Array<number> | null
     get dashoffset(): number
@@ -2488,6 +3059,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Text {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2605,6 +3177,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextChunk`. */
   export class TextChunk {
+    private constructor()
     get x(): number | null
     get y(): number | null
     get anchor(): usvg.TextAnchor
@@ -2624,6 +3197,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecoration`. */
   export class TextDecoration {
+    private constructor()
     get underline(): usvg.TextDecorationStyle | null
     get overline(): usvg.TextDecorationStyle | null
     get lineThrough(): usvg.TextDecorationStyle | null
@@ -2640,8 +3214,10 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecorationStyle`. */
   export class TextDecorationStyle {
+    private constructor()
     get fill(): usvg.Fill | null
     get stroke(): usvg.Stroke | null
+    get paintOrder(): usvg.PaintOrder
     /**
      * Drops this instance's value now, not at garbage collection: every later
      * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
@@ -2655,6 +3231,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::TextPath`. */
   export class TextPath {
+    private constructor()
     /**
      * Element's ID.
      *
@@ -2683,6 +3260,7 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextSpan`. */
   export class TextSpan {
+    private constructor()
     get start(): number
     get end(): number
     get fill(): usvg.Fill | null
@@ -2720,32 +3298,33 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Tree {
+    private constructor()
     /**
      * Parses `Tree` from an SVG data.
      *
      * Can contain an SVG string or a gzip compressed data.
      */
-    static fromData(data: Uint8Array, opt?: usvg.Options | undefined | null): usvg.Tree
+    static fromData(data: Uint8Array, opt?: usvg.Options | undefined | null, resolvers?: usvg.Resolvers | undefined | null): usvg.Tree
     /**
      * `fromData` on a worker thread. The arguments are read now, the call runs
      * off the main thread, and the promise resolves with its result or rejects
      * as `fromData` throws. `signal` drops the call while it is still queued.
      */
-    static fromDataAsync(data: Uint8Array, opt?: usvg.Options | undefined | null, signal?: AbortSignal | undefined | null): Promise<usvg.Tree>
+    static fromDataAsync(data: Uint8Array, opt?: usvg.Options | undefined | null, resolvers?: usvg.Resolvers | undefined | null, signal?: AbortSignal | undefined | null): Promise<usvg.Tree>
     /**
      * Similar to the `from_data` method, except that it ignores all `image` elements linking to
      * external files, as required by the SVG specification when SVG files are loaded
      * for `<image href="..." />` tags.
      */
-    static fromDataNested(data: Uint8Array, opt?: usvg.Options | undefined | null): usvg.Tree
+    static fromDataNested(data: Uint8Array, opt?: usvg.Options | undefined | null, resolvers?: usvg.Resolvers | undefined | null): usvg.Tree
     /** Parses `Tree` from an SVG string. */
-    static fromStr(text: string, opt?: usvg.Options | undefined | null): usvg.Tree
+    static fromStr(text: string, opt?: usvg.Options | undefined | null, resolvers?: usvg.Resolvers | undefined | null): usvg.Tree
     /**
      * `fromStr` on a worker thread. The arguments are read now, the call runs
      * off the main thread, and the promise resolves with its result or rejects
      * as `fromStr` throws. `signal` drops the call while it is still queued.
      */
-    static fromStrAsync(text: string, opt?: usvg.Options | undefined | null, signal?: AbortSignal | undefined | null): Promise<usvg.Tree>
+    static fromStrAsync(text: string, opt?: usvg.Options | undefined | null, resolvers?: usvg.Resolvers | undefined | null, signal?: AbortSignal | undefined | null): Promise<usvg.Tree>
     /**
      * Image size.
      *
@@ -2783,8 +3362,12 @@ export declare namespace usvg {
     masks(): Array<usvg.Mask>
     /** Returns a list of all unique [`Filter`](filter::Filter)s in the tree. */
     filters(): Array<usvg.Filter>
-    /** Returns the font database that applies to all text nodes in the tree. */
-    fontdb(): fontdb.Database
+    /**
+     * Returns the data of a font that glyphs in this tree refer to.
+     *
+     * Fonts used by nested SVG images belong to the trees of those images.
+     */
+    font(key: usvg.FontKey): usvg.FontData | null
     /** Writes `usvg::Tree` back to SVG. */
     toString(opt?: usvg.WriteOptions | undefined | null): string
     /**
@@ -2821,12 +3404,6 @@ export declare namespace usvg {
     /** Discriminant. Narrow on this. */
     type: 'baseline' | 'subscript' | 'superscript'
   }
-  /** Plain view of a `Blend`. */
-  export interface Blend {
-    input1: usvg.Input
-    input2: usvg.Input
-    mode: usvg.BlendMode
-  }
   /**
    * A blending mode property.
    *
@@ -2839,128 +3416,16 @@ export declare namespace usvg {
     green: number
     blue: number
   }
-  /** A color channel. */
-  export type ColorChannel = 'r' | 'g' | 'b' | 'a'
   /**
    * A color interpolation mode.
    *
    * The default is `ColorInterpolation::LinearRGB`.
    */
   export type ColorInterpolation = 'srgb' | 'linearRgb'
-  /** Plain view of a `ColorMatrix`. */
-  export interface ColorMatrix {
-    input: usvg.Input
-    kind: usvg.ColorMatrixKind
-  }
-  /** Any variant of `ColorMatrixKind`. */
-  export type ColorMatrixKind = usvg.ColorMatrixKindPlain | usvg.ColorMatrixKindMatrix | usvg.ColorMatrixKindSaturate | usvg.ColorMatrixKindHueRotate
-  /** `ColorMatrixKind::HueRotate`. */
-  export interface ColorMatrixKindHueRotate {
-    /** Discriminant. Narrow on this. */
-    type: 'hueRotate'
-    value: number
-  }
-  /** `ColorMatrixKind::Matrix`. */
-  export interface ColorMatrixKindMatrix {
-    /** Discriminant. Narrow on this. */
-    type: 'matrix'
-    value: Array<number>
-  }
-  /** The payload-free variants of `ColorMatrixKind`. */
-  export interface ColorMatrixKindPlain {
-    /** Discriminant. Narrow on this. */
-    type: 'luminanceToAlpha'
-  }
-  /** `ColorMatrixKind::Saturate`. */
-  export interface ColorMatrixKindSaturate {
-    /** Discriminant. Narrow on this. */
-    type: 'saturate'
-    value: number
-  }
-  /** Plain view of a `ComponentTransfer`. */
-  export interface ComponentTransfer {
-    input: usvg.Input
-    funcR: usvg.TransferFunction
-    funcG: usvg.TransferFunction
-    funcB: usvg.TransferFunction
-    funcA: usvg.TransferFunction
-  }
-  /** Plain view of a `Composite`. */
-  export interface Composite {
-    input1: usvg.Input
-    input2: usvg.Input
-    operator: usvg.CompositeOperator
-  }
-  /** Any variant of `CompositeOperator`. */
-  export type CompositeOperator = usvg.CompositeOperatorPlain | usvg.CompositeOperatorArithmetic
-  /** `CompositeOperator::Arithmetic`. */
-  export interface CompositeOperatorArithmetic {
-    /** Discriminant. Narrow on this. */
-    type: 'arithmetic'
-    k1: number
-    k2: number
-    k3: number
-    k4: number
-  }
-  /** The payload-free variants of `CompositeOperator`. */
-  export interface CompositeOperatorPlain {
-    /** Discriminant. Narrow on this. */
-    type: 'over' | 'in' | 'out' | 'atop' | 'xor' | 'lighter'
-  }
-  /** Plain view of a `ConvolveMatrix`. */
-  export interface ConvolveMatrix {
-    input: usvg.Input
-    matrix: usvg.ConvolveMatrixData
-    divisor: number
-    bias: number
-    edgeMode: usvg.EdgeMode
-    preserveAlpha: boolean
-  }
-  /** Plain view of a `ConvolveMatrixData`. */
-  export interface ConvolveMatrixData {
-    targetX: number
-    targetY: number
-    columns: number
-    rows: number
-    data: Array<number>
-  }
   /** The default nesting limit when parsing. */
   export const DEFAULT_MAX_DEPTH: number
-  /** Plain view of a `DiffuseLighting`. */
-  export interface DiffuseLighting {
-    input: usvg.Input
-    surfaceScale: number
-    diffuseConstant: number
-    lightingColor: usvg.Color
-    lightSource: usvg.LightSource
-  }
-  /** Plain view of a `DisplacementMap`. */
-  export interface DisplacementMap {
-    input1: usvg.Input
-    input2: usvg.Input
-    scale: number
-    xChannelSelector: usvg.ColorChannel
-    yChannelSelector: usvg.ColorChannel
-  }
-  /** Plain view of a `DistantLight`. */
-  export interface DistantLight {
-    azimuth: number
-    elevation: number
-  }
   /** A dominant baseline property. */
   export type DominantBaseline = 'auto' | 'useScript' | 'noChange' | 'resetSize' | 'ideographic' | 'alphabetic' | 'hanging' | 'mathematical' | 'central' | 'middle' | 'textAfterEdge' | 'textBeforeEdge'
-  /** Plain view of a `DropShadow`. */
-  export interface DropShadow {
-    input: usvg.Input
-    dx: number
-    dy: number
-    stdDevX: number
-    stdDevY: number
-    color: usvg.Color
-    opacity: number
-  }
-  /** An edges processing mode. */
-  export type EdgeMode = 'none' | 'duplicate' | 'wrap'
   /** The `code` a thrown `usvg::Error` carries: the variant's name. The message is its `Display`. */
   export type ErrorCode = 'NotAnUtf8Str' | 'SvgzFeatureNotEnabled' | 'MalformedGZip' | 'ElementsLimitReached' | 'InvalidSize' | 'ParsingFailed'
   /**
@@ -2969,11 +3434,6 @@ export declare namespace usvg {
    * `fill-rule` attribute in the SVG.
    */
   export type FillRule = 'nonZero' | 'evenOdd'
-  /** Plain view of a `Flood`. */
-  export interface Flood {
-    color: usvg.Color
-    opacity: number
-  }
   /** Plain view of a `Font`. */
   export interface Font {
     families: Array<usvg.FontFamily>
@@ -3011,12 +3471,6 @@ export declare namespace usvg {
     tag: string
     value: number
   }
-  /** Plain view of a `GaussianBlur`. */
-  export interface GaussianBlur {
-    input: usvg.Input
-    stdDevX: number
-    stdDevY: number
-  }
   /** Any variant of `ImageKind`. */
   export type ImageKind = usvg.ImageKindJpeg | usvg.ImageKindPng | usvg.ImageKindGif | usvg.ImageKindWebp | usvg.ImageKindSvg
   /** `ImageKind::SVG`. */
@@ -3031,145 +3485,8 @@ export declare namespace usvg {
    * `image-rendering` attribute in the SVG.
    */
   export type ImageRendering = 'optimizeQuality' | 'optimizeSpeed' | 'smooth' | 'highQuality' | 'crispEdges' | 'pixelated'
-  /** Any variant of `Input`. */
-  export type Input = usvg.InputPlain | usvg.InputReference
-  /** The payload-free variants of `Input`. */
-  export interface InputPlain {
-    /** Discriminant. Narrow on this. */
-    type: 'sourceGraphic' | 'sourceAlpha'
-  }
-  /** `Input::Reference`. */
-  export interface InputReference {
-    /** Discriminant. Narrow on this. */
-    type: 'reference'
-    value: string
-  }
-  /** Any variant of `Kind`. */
-  export type Kind = usvg.KindBlend | usvg.KindColorMatrix | usvg.KindComponentTransfer | usvg.KindComposite | usvg.KindConvolveMatrix | usvg.KindDiffuseLighting | usvg.KindDisplacementMap | usvg.KindDropShadow | usvg.KindFlood | usvg.KindGaussianBlur | usvg.KindImage | usvg.KindMerge | usvg.KindMorphology | usvg.KindOffset | usvg.KindSpecularLighting | usvg.KindTile | usvg.KindTurbulence
-  /** `Kind::Blend`. */
-  export interface KindBlend {
-    /** Discriminant. Narrow on this. */
-    type: 'blend'
-    value: usvg.Blend
-  }
-  /** `Kind::ColorMatrix`. */
-  export interface KindColorMatrix {
-    /** Discriminant. Narrow on this. */
-    type: 'colorMatrix'
-    value: usvg.ColorMatrix
-  }
-  /** `Kind::ComponentTransfer`. */
-  export interface KindComponentTransfer {
-    /** Discriminant. Narrow on this. */
-    type: 'componentTransfer'
-    value: usvg.ComponentTransfer
-  }
-  /** `Kind::Composite`. */
-  export interface KindComposite {
-    /** Discriminant. Narrow on this. */
-    type: 'composite'
-    value: usvg.Composite
-  }
-  /** `Kind::ConvolveMatrix`. */
-  export interface KindConvolveMatrix {
-    /** Discriminant. Narrow on this. */
-    type: 'convolveMatrix'
-    value: usvg.ConvolveMatrix
-  }
-  /** `Kind::DiffuseLighting`. */
-  export interface KindDiffuseLighting {
-    /** Discriminant. Narrow on this. */
-    type: 'diffuseLighting'
-    value: usvg.DiffuseLighting
-  }
-  /** `Kind::DisplacementMap`. */
-  export interface KindDisplacementMap {
-    /** Discriminant. Narrow on this. */
-    type: 'displacementMap'
-    value: usvg.DisplacementMap
-  }
-  /** `Kind::DropShadow`. */
-  export interface KindDropShadow {
-    /** Discriminant. Narrow on this. */
-    type: 'dropShadow'
-    value: usvg.DropShadow
-  }
-  /** `Kind::Flood`. */
-  export interface KindFlood {
-    /** Discriminant. Narrow on this. */
-    type: 'flood'
-    value: usvg.Flood
-  }
-  /** `Kind::GaussianBlur`. */
-  export interface KindGaussianBlur {
-    /** Discriminant. Narrow on this. */
-    type: 'gaussianBlur'
-    value: usvg.GaussianBlur
-  }
-  /** `Kind::Image`. */
-  export interface KindImage {
-    /** Discriminant. Narrow on this. */
-    type: 'image'
-    value: usvg.FilterImage
-  }
-  /** `Kind::Merge`. */
-  export interface KindMerge {
-    /** Discriminant. Narrow on this. */
-    type: 'merge'
-    value: usvg.Merge
-  }
-  /** `Kind::Morphology`. */
-  export interface KindMorphology {
-    /** Discriminant. Narrow on this. */
-    type: 'morphology'
-    value: usvg.Morphology
-  }
-  /** `Kind::Offset`. */
-  export interface KindOffset {
-    /** Discriminant. Narrow on this. */
-    type: 'offset'
-    value: usvg.Offset
-  }
-  /** `Kind::SpecularLighting`. */
-  export interface KindSpecularLighting {
-    /** Discriminant. Narrow on this. */
-    type: 'specularLighting'
-    value: usvg.SpecularLighting
-  }
-  /** `Kind::Tile`. */
-  export interface KindTile {
-    /** Discriminant. Narrow on this. */
-    type: 'tile'
-    value: usvg.Tile
-  }
-  /** `Kind::Turbulence`. */
-  export interface KindTurbulence {
-    /** Discriminant. Narrow on this. */
-    type: 'turbulence'
-    value: usvg.Turbulence
-  }
   /** A length adjust property. */
   export type LengthAdjust = 'spacing' | 'spacingAndGlyphs'
-  /** Any variant of `LightSource`. */
-  export type LightSource = usvg.LightSourceDistantLight | usvg.LightSourcePointLight | usvg.LightSourceSpotLight
-  /** `LightSource::DistantLight`. */
-  export interface LightSourceDistantLight {
-    /** Discriminant. Narrow on this. */
-    type: 'distantLight'
-    value: usvg.DistantLight
-  }
-  /** `LightSource::PointLight`. */
-  export interface LightSourcePointLight {
-    /** Discriminant. Narrow on this. */
-    type: 'pointLight'
-    value: usvg.PointLight
-  }
-  /** `LightSource::SpotLight`. */
-  export interface LightSourceSpotLight {
-    /** Discriminant. Narrow on this. */
-    type: 'spotLight'
-    value: usvg.SpotLight
-  }
   /**
    * A line cap.
    *
@@ -3184,19 +3501,6 @@ export declare namespace usvg {
   export type LineJoin = 'miter' | 'miterClip' | 'round' | 'bevel'
   /** A mask type. */
   export type MaskType = 'luminance' | 'alpha'
-  /** Plain view of a `Merge`. */
-  export interface Merge {
-    inputs: Array<usvg.Input>
-  }
-  /** Plain view of a `Morphology`. */
-  export interface Morphology {
-    input: usvg.Input
-    operator: usvg.MorphologyOperator
-    radiusX: number
-    radiusY: number
-  }
-  /** A morphology operation. */
-  export type MorphologyOperator = 'erode' | 'dilate'
   /** Any variant of `Node`. */
   export type Node = usvg.NodeGroup | usvg.NodePath | usvg.NodeImage | usvg.NodeText
   /** `Node::Group`. */
@@ -3222,12 +3526,6 @@ export declare namespace usvg {
     /** Discriminant. Narrow on this. */
     kind: 'text'
     value: usvg.Text
-  }
-  /** Plain view of a `Offset`. */
-  export interface Offset {
-    input: usvg.Input
-    dx: number
-    dy: number
   }
   /**
    * Processing options.
@@ -3312,40 +3610,6 @@ export declare namespace usvg {
      */
     defaultSize?: tiny_skia.Size
     /**
-     * Specifies the way `xlink:href` in `<image>` elements should be handled.
-     *
-     * Default: see type's documentation for details
-     *
-     * A `guard.ImageHrefResolver`: supplied images, files fenced to a
-     * directory, SVGZ and oversized images refused, misses recorded.
-     * Left out, usvg's default applies, as in Rust: it reads any path
-     * an `<image href>` names and decodes any image. Do not parse
-     * untrusted SVG without one. One instance per parse.
-     */
-    imageHrefResolver?: guard.ImageHrefResolver
-    /**
-     * Specifies how fonts should be resolved and loaded.
-     *
-     * A `guard.FontResolver`, recording the named families the
-     * database lacks. Left out, usvg's default selection applies.
-     */
-    fontResolver?: guard.FontResolver
-    /**
-     * A database of fonts usable by text.
-     *
-     * This is a base database. If a custom `font_resolver` is specified,
-     * additional fonts can be loaded during parsing. Those will be added to a
-     * copy of this database. The full database containing all fonts referenced
-     * in a `Tree` becomes available as [`Tree::fontdb`](crate::Tree::fontdb)
-     * after parsing. If no fonts were loaded dynamically, that database will
-     * be the same as this one.
-     *
-     * A `fontdb.Database`, shared with the parse rather than copied.
-     * Left out, the database is empty, as in Rust: text then renders
-     * nothing. Load fonts into a `fontdb.Database` and pass it here.
-     */
-    fontdb?: fontdb.Database
-    /**
      * A CSS stylesheet that should be injected into the SVG. Can be used to overwrite
      * certain attributes.
      */
@@ -3391,11 +3655,36 @@ export declare namespace usvg {
     type: 'radialGradient'
     value: usvg.RadialGradient
   }
-  /** Plain view of a `PointLight`. */
-  export interface PointLight {
-    x: number
-    y: number
-    z: number
+  /**
+   * Resolves the external resources a document refers to while it is parsed.
+   *
+   * Every field is optional: one left out keeps the `Default` value.
+   */
+  export interface Resolvers {
+    /**
+     * Specifies the way `xlink:href` in `<image>` elements should be handled.
+     *
+     * Default: see type's documentation for details
+     *
+     * A `guard.ImageHrefResolver`: supplied images, files fenced to a
+     * directory, SVGZ and oversized images refused, misses recorded.
+     * Left out, usvg's default applies, as in Rust: it reads any path
+     * an `<image href>` names and decodes any image. Do not parse
+     * untrusted SVG without one. One instance per parse.
+     */
+    imageHref?: guard.ImageHrefResolver
+    /**
+     * Selects and loads the fonts used by text.
+     *
+     * Default: a resolver without any fonts.
+     *
+     * A `guard.FontResolver` over a `fontdb.Database`, recording the
+     * named families the database lacks, or a `usvg.FontdbResolver`.
+     * Either keeps its database as it was when made: a font loaded
+     * into the database later (copy on write) is not seen by it.
+     * Left out, no font is selected, as in Rust: text renders nothing.
+     */
+    font?: guard.FontResolver | usvg.FontdbResolver
   }
   /**
    * A shape rendering method.
@@ -3403,26 +3692,6 @@ export declare namespace usvg {
    * `shape-rendering` attribute in the SVG.
    */
   export type ShapeRendering = 'optimizeSpeed' | 'crispEdges' | 'geometricPrecision'
-  /** Plain view of a `SpecularLighting`. */
-  export interface SpecularLighting {
-    input: usvg.Input
-    surfaceScale: number
-    specularConstant: number
-    specularExponent: number
-    lightingColor: usvg.Color
-    lightSource: usvg.LightSource
-  }
-  /** Plain view of a `SpotLight`. */
-  export interface SpotLight {
-    x: number
-    y: number
-    z: number
-    pointsAtX: number
-    pointsAtY: number
-    pointsAtZ: number
-    specularExponent: number
-    limitingConeAngle?: number
-  }
   /**
    * A spread method.
    *
@@ -3456,55 +3725,6 @@ export declare namespace usvg {
    * `text-rendering` attribute in the SVG.
    */
   export type TextRendering = 'optimizeSpeed' | 'optimizeLegibility' | 'geometricPrecision'
-  /** Plain view of a `Tile`. */
-  export interface Tile {
-    input: usvg.Input
-  }
-  /** Any variant of `TransferFunction`. */
-  export type TransferFunction = usvg.TransferFunctionPlain | usvg.TransferFunctionTable | usvg.TransferFunctionDiscrete | usvg.TransferFunctionLinear | usvg.TransferFunctionGamma
-  /** `TransferFunction::Discrete`. */
-  export interface TransferFunctionDiscrete {
-    /** Discriminant. Narrow on this. */
-    type: 'discrete'
-    value: Array<number>
-  }
-  /** `TransferFunction::Gamma`. */
-  export interface TransferFunctionGamma {
-    /** Discriminant. Narrow on this. */
-    type: 'gamma'
-    amplitude: number
-    exponent: number
-    offset: number
-  }
-  /** `TransferFunction::Linear`. */
-  export interface TransferFunctionLinear {
-    /** Discriminant. Narrow on this. */
-    type: 'linear'
-    slope: number
-    intercept: number
-  }
-  /** The payload-free variants of `TransferFunction`. */
-  export interface TransferFunctionPlain {
-    /** Discriminant. Narrow on this. */
-    type: 'identity'
-  }
-  /** `TransferFunction::Table`. */
-  export interface TransferFunctionTable {
-    /** Discriminant. Narrow on this. */
-    type: 'table'
-    value: Array<number>
-  }
-  /** Plain view of a `Turbulence`. */
-  export interface Turbulence {
-    baseFrequencyX: number
-    baseFrequencyY: number
-    numOctaves: number
-    seed: number
-    stitchTiles: boolean
-    kind: usvg.TurbulenceKind
-  }
-  /** A turbulence kind for the `feTurbulence` filter. */
-  export type TurbulenceKind = 'fractalNoise' | 'turbulence'
   /**
    * XML writing options.
    *

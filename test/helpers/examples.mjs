@@ -30,8 +30,8 @@ for (const set of ['setSansSerifFamily', 'setSerifFamily', 'setMonospaceFamily',
 
 /** `svg` at 2x through usvg, tiny-skia and resvg, with the guard the helpers use. */
 function rawPng(svg, options) {
-  const tree = usvg.Tree.fromStr(svg, {
-    ...options, fontdb: db, imageHrefResolver: new guard.ImageHrefResolver(), fontResolver: new guard.FontResolver(),
+  const tree = usvg.Tree.fromStr(svg, options, {
+    imageHref: new guard.ImageHrefResolver(), font: new guard.FontResolver(db),
   });
   const size = tree.size();
   const pixmap = new tiny_skia.Pixmap(Math.ceil(size.width() * 2), Math.ceil(size.height() * 2));

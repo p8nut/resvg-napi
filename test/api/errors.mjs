@@ -149,5 +149,8 @@ test('another class\'s instance is refused where a class is expected', () => {
     && new RegExp(`not an instance of class \`${cls}\``).test(e.message);
   assert.throws(() => binding.resvg.render(tree, path, pixmap), refused('TinySkiaTransform'));
   assert.throws(() => binding.resvg.render(path, tiny_skia.Transform.identity(), pixmap), refused('UsvgTree'));
-  assert.throws(() => usvg.Tree.fromStr('<svg/>', { fontdb: path }), /Database/);
+  assert.throws(() => new binding.guard.FontResolver(path), refused('FontdbDatabase'));
+  assert.throws(() => new usvg.FontdbResolver(path), refused('FontdbDatabase'));
+  assert.throws(() => usvg.Tree.fromStr('<svg/>', {}, { font: path }), /FontResolver/);
+  assert.throws(() => usvg.Tree.fromStr('<svg/>', {}, { imageHref: path }), /ImageHrefResolver/);
 });

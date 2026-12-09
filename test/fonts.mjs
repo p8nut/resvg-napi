@@ -7,7 +7,7 @@ import binding from '../index.js';
 import { parse, renderRaw } from '../helpers.mjs';
 import { testFonts, testFontFile } from './support.mjs';
 
-const { fontdb } = binding;
+const { fontdb, guard } = binding;
 
 const text = (family) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60">
   <text x="10" y="40" font-family="${family}" font-size="24">Bonjour</text>
@@ -79,14 +79,19 @@ assert.deepEqual(g.pendingFonts, ['Ghost']);
 // (`font.families`), and fontdb's `query`, `withFaceData`, `familyName`,
 // `faceSource` and face `ID`s: test/api/fontdb.mjs, test/api/nested.mjs.
 
-// The database is shared with the parses that used it and copied on the
-// first write, so changing it afterwards leaves a parsed document alone.
+// A resolver shares the database as it was when made: the database is copied
+// on its first write, so changing it afterwards leaves the resolver alone.
 {
   const before = db.len();
-  const { tree } = parse(text(family), opts);
-  const copy = tree.fontdb();
-  copy.loadFontData(readFileSync(testFontFile()));
-  assert.equal(copy.len(), before + 1, 'the copy changed');
-  assert.equal(db.len(), before, 'the original did not');
-  assert.equal(tree.fontdb().len(), before, 'nor the document');
+  parse(text(family), opts);
+  assert.equal(db.len(), before, 'a parse does not change the database');
+  const late = new fontdb.Database();
+  const resolver = new guard.FontResolver(late);
+  late.loadFontData(readFileSync(testFontFile()));
+  const probe = new fontdb.Database();
+  probe.loadFontData(readFileSync(testFontFile()));
+  const name = probe.faces()[0].families[0][0];
+  parse(text(name), { fontResolver: resolver });
+  assert.deepEqual(resolver.misses(), [name], 'the font loaded after is not seen');
+  assert.equal(late.len(), 1, 'the database changed');
 }

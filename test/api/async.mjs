@@ -24,7 +24,7 @@ if (process.env.UV_THREADPOOL_SIZE !== '1') {
 const { readFileSync } = await import('node:fs');
 const { fileURLToPath } = await import('node:url');
 const { default: binding } = await import('../../index.js');
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
 const FONT_DIR = new URL('../../demo/fonts/', import.meta.url);
 const FONT = readFileSync(new URL('IBMPlexSans-Latin.ttf', FONT_DIR));
@@ -68,14 +68,16 @@ function thrownBy(fn) {
 
 const db = new fontdb.Database();
 db.loadFontData(FONT);
-const options = { fontdb: db, fontFamily: FAMILY };
+const options = { fontFamily: FAMILY };
+// The fonts select through the resolvers, the parse's third argument.
+const resolvers = { font: new usvg.FontdbResolver(db) };
 const transform = tiny_skia.Transform.identity();
 
 // 1. Each twin gives what its sync half gives.
 {
-  const tree = usvg.Tree.fromStr(SVG, options);
-  const fromStr = await usvg.Tree.fromStrAsync(SVG, options);
-  const fromData = await usvg.Tree.fromDataAsync(Buffer.from(SVG), options);
+  const tree = usvg.Tree.fromStr(SVG, options, resolvers);
+  const fromStr = await usvg.Tree.fromStrAsync(SVG, options, resolvers);
+  const fromData = await usvg.Tree.fromDataAsync(Buffer.from(SVG), options, resolvers);
   assert.ok(fromStr instanceof usvg.Tree && fromData instanceof usvg.Tree);
   assert.equal(fromStr.toString(), tree.toString(), 'fromStrAsync');
   assert.equal(fromData.toString(), tree.toString(), 'fromDataAsync');
@@ -138,7 +140,7 @@ const transform = tiny_skia.Transform.identity();
 // 3. The pixmap a render draws on is leased (Q28): every use of it throws
 //    until the promise settles, then it is back, drawn on.
 {
-  const tree = usvg.Tree.fromStr(SVG, options);
+  const tree = usvg.Tree.fromStr(SVG, options, resolvers);
   const pixmap = new tiny_skia.Pixmap(120, 80);
   const inUse = coded('Leased', 'this Pixmap is in use by an async call');
   const pending = resvg.renderAsync(tree, transform, pixmap);
@@ -207,7 +209,7 @@ const transform = tiny_skia.Transform.identity();
   const heavy = usvg.Tree.fromStr(HEAVY);
   const blockerPixmap = new tiny_skia.Pixmap(2000, 2000);
   const blocker = resvg.renderAsync(heavy, tiny_skia.Transform.fromScale(5, 5), blockerPixmap);
-  const tree = usvg.Tree.fromStr(SVG, options);
+  const tree = usvg.Tree.fromStr(SVG, options, resolvers);
   const pixmap = new tiny_skia.Pixmap(120, 80);
   const ac = new AbortController();
   const queued = resvg.renderAsync(tree, transform, pixmap, ac.signal);
@@ -228,7 +230,7 @@ const transform = tiny_skia.Transform.identity();
   const again = resvg.renderAsync(heavy, tiny_skia.Transform.fromScale(5, 5), blockerPixmap);
   const ac2 = new AbortController();
   const encode = pixmap.encodePngAsync(ac2.signal);
-  const parse = usvg.Tree.fromStrAsync(SVG, null, ac2.signal);
+  const parse = usvg.Tree.fromStrAsync(SVG, null, null, ac2.signal);
   const node = resvg.renderNodeAsync(tree.nodeById('g'), transform, new tiny_skia.Pixmap(4, 4), ac2.signal);
   ac2.abort();
   for (const p of [encode, parse, node]) await assert.rejects(p, (e) => e.name === 'AbortError');
@@ -246,8 +248,8 @@ const transform = tiny_skia.Transform.identity();
   const pixmap = new tiny_skia.Pixmap(10, 10);
   const db = new fontdb.Database();
   const calls = {
-    fromStrAsync: (s) => usvg.Tree.fromStrAsync(SVG, null, s),
-    fromDataAsync: (s) => usvg.Tree.fromDataAsync(Buffer.from(SVG), null, s),
+    fromStrAsync: (s) => usvg.Tree.fromStrAsync(SVG, null, null, s),
+    fromDataAsync: (s) => usvg.Tree.fromDataAsync(Buffer.from(SVG), null, null, s),
     toStringAsync: (s) => tree.toStringAsync(null, s),
     renderAsync: (s) => resvg.renderAsync(tree, transform, pixmap, s),
     renderNodeAsync: (s) => resvg.renderNodeAsync(tree.root().children()[0], transform, pixmap, s),
@@ -275,7 +277,7 @@ const transform = tiny_skia.Transform.identity();
 
 // 7. Parallel calls share the pool without stepping on each other.
 {
-  const tree = usvg.Tree.fromStr(SVG, options);
+  const tree = usvg.Tree.fromStr(SVG, options, resolvers);
   const pixmaps = [1, 2, 3, 4].map(() => new tiny_skia.Pixmap(120, 80));
   await Promise.all(pixmaps.map((p) => resvg.renderAsync(tree, transform, p)));
   const pngs = await Promise.all(pixmaps.map((p) => p.encodePngAsync()));
@@ -290,7 +292,15 @@ const transform = tiny_skia.Transform.identity();
     && e.message === 'usvg.Tree.fromStrAsync: the signal goes last; pass the options object (or undefined) first';
   assert.throws(() => usvg.Tree.fromStrAsync(SVG, ac.signal), early);
   assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), ac.signal), /fromDataAsync: the signal goes last/);
-  const tree = await usvg.Tree.fromStrAsync(SVG, undefined, ac.signal);
+  // One place early still: where the resolvers go (0.15 callers passed the
+  // signal third).
+  assert.throws(() => usvg.Tree.fromStrAsync(SVG, {}, ac.signal),
+    (e) => e instanceof TypeError && /fromStrAsync: the signal goes last/.test(e.message));
+  assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), undefined, ac.signal),
+    (e) => e instanceof TypeError && /fromDataAsync: the signal goes last/.test(e.message));
+  const tree = await usvg.Tree.fromStrAsync(SVG, undefined, undefined, ac.signal);
+  const fonts = await usvg.Tree.fromStrAsync(SVG, options, { font: new guard.FontResolver(db) }, ac.signal);
+  assert.equal(fonts.toString(), usvg.Tree.fromStr(SVG, options, resolvers).toString());
   assert.throws(() => tree.toStringAsync(ac.signal), /toStringAsync: the signal goes last/);
   assert.equal(typeof (await tree.toStringAsync({}, ac.signal)), 'string');
 }

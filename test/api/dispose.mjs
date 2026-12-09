@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import binding from '../../index.js';
 
-const { usvg, fontdb, tiny_skia, svgtypes, resvg, guard } = binding;
-const NAMESPACES = { usvg, fontdb, tiny_skia, svgtypes, resvg, guard };
+const { usvg, fontdb, tiny_skia, svgtypes, resvg, guard, filtra_types } = binding;
+const NAMESPACES = { usvg, fontdb, tiny_skia, svgtypes, resvg, guard, filtra_types };
 
 const FONT = readFileSync(new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url));
 const PNG = new tiny_skia.Pixmap(1, 1).encodePng().toString('base64');
@@ -23,7 +23,10 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
     <pattern id="p" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="2"/></pattern>
     <clipPath id="c"><rect width="50" height="50"/></clipPath>
     <mask id="m"><rect width="50" height="50" fill="white"/></mask>
-    <filter id="f"><feGaussianBlur stdDeviation="1"/><feImage xlink:href="#r"/></filter>
+    <filter id="f"><feGaussianBlur stdDeviation="1"/><feImage xlink:href="#r"/>
+      <feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0"/>
+      <feDiffuseLighting><feDistantLight/></feDiffuseLighting>
+      <feSpecularLighting><fePointLight/></feSpecularLighting></filter>
     <path id="curve" d="M0 80 L100 80"/>
   </defs>
   <g id="g" clip-path="url(#c)" mask="url(#m)" filter="url(#f)">
@@ -39,13 +42,13 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
 function everyClass() {
   const db = new fontdb.Database();
   db.loadFontData(FONT);
-  const tree = usvg.Tree.fromStr(SVG, { fontdb: db });
+  const tree = usvg.Tree.fromStr(SVG, {}, { font: new guard.FontResolver(db) });
   const node = (id) => tree.nodeById(id).value;
   const text = node('t');
   // usvg wraps an `<image>` in a group, which takes its id.
   const image = node('i').children()[0].value;
   const [span] = text.layouted();
-  const [feImage] = tree.filters().flatMap((f) => f.primitives()).filter((p) => p.kind.type === 'image');
+  const primitive = (type) => tree.filters()[0].nodes().find((n) => n.primitive.type === type).primitive.value;
   const [chunk] = text.chunks();
   const [onPath] = node('tp').chunks();
   return {
@@ -75,12 +78,16 @@ function everyClass() {
     'usvg.Mask': tree.masks()[0],
     'usvg.Pattern': tree.patterns()[0],
     'usvg.Filter': tree.filters()[0],
-    'usvg.Primitive': tree.filters()[0].primitives()[0],
+    'filtra_types.Node': tree.filters()[0].nodes()[0],
+    'filtra_types.DiffuseLighting': primitive('diffuseLighting'),
+    'filtra_types.SpecularLighting': primitive('specularLighting'),
     'usvg.LinearGradient': tree.linearGradients()[0],
     'usvg.RadialGradient': tree.radialGradients()[0],
-    'usvg.FilterImage': feImage.kind.value,
     'usvg.Span': span,
     'usvg.PositionedGlyph': span.positionedGlyphs[0],
+    'usvg.FontKey': span.positionedGlyphs[0].font,
+    'usvg.FontData': tree.font(span.positionedGlyphs[0].font),
+    'usvg.FontdbResolver': new usvg.FontdbResolver(db),
     'usvg.ImageKindPng': image.kind(),
     'usvg.Fill': node('r').fill(),
     'usvg.Stroke': node('r').stroke(),
@@ -90,7 +97,7 @@ function everyClass() {
     'usvg.TextDecorationStyle': onPath.spans[0].decoration.underline,
     'usvg.TextPath': onPath.textFlow.value,
     'guard.ImageHrefResolver': new guard.ImageHrefResolver(),
-    'guard.FontResolver': new guard.FontResolver(),
+    'guard.FontResolver': new guard.FontResolver(db),
   };
 }
 
@@ -194,10 +201,15 @@ test('a disposed instance is refused as an argument', () => {
     () => resvg.renderNode(node, tiny_skia.Transform.identity(), new tiny_skia.Pixmap(1, 1)),
     disposedError('Path'),
   );
-  // A provider field reads its instance when the options convert.
+  // A provider field reads its instance when the resolvers convert, and a
+  // constructor its argument.
   const db = new fontdb.Database();
   db.dispose();
-  assert.throws(() => usvg.Tree.fromStr(SVG, { fontdb: db }), disposedError('Database'));
+  assert.throws(() => new guard.FontResolver(db), disposedError('Database'));
+  assert.throws(() => new usvg.FontdbResolver(db), disposedError('Database'));
+  const fonts = new usvg.FontdbResolver(new fontdb.Database());
+  fonts.dispose();
+  assert.throws(() => usvg.Tree.fromStr(SVG, {}, { font: fonts }), disposedError('FontdbResolver'));
 });
 
 test('a handle drops its own reference: the tree lives on for the others', () => {
@@ -219,9 +231,15 @@ test('a handle drops its own reference: the tree lives on for the others', () =>
   // Copy on write: a disposed handle never touches what another holds.
   const db = new fontdb.Database();
   db.loadFontData(FONT);
-  const parsed = usvg.Tree.fromStr(SVG, { fontdb: db });
+  const resolver = new guard.FontResolver(db);
+  const parsed = usvg.Tree.fromStr(SVG, {}, { font: resolver });
   db.dispose();
+  resolver.dispose();
   assert.equal(parsed.nodeById('t').value.chunks().length, 1);
+  // The tree owns the faces it drew with: the resolver and its database gone,
+  // their bytes are still the tree's.
+  const [glyph] = parsed.nodeById('t').value.layouted()[0].positionedGlyphs;
+  assert.deepEqual(Buffer.compare(parsed.font(glyph.font).asBytes(), FONT), 0);
 });
 
 test('dispose() frees a pixmap now, not at garbage collection', () => {

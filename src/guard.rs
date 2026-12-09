@@ -10,12 +10,13 @@
 //!   read with `O_NOFOLLOW` and a 256 MiB cap; a raster image whose header
 //!   declares more than 2^28 px is refused, and so is gzip data (SVGZ).
 //!   Refusals are logged; what stays unresolved is read back with `misses()`.
-//! - `guard.FontResolver`: usvg's selectors, noting every named family the
-//!   database does not carry (`misses()`).
+//! - `guard.FontResolver`: usvg's `FontdbResolver` over a `fontdb.Database`,
+//!   noting every named family the database does not carry (`misses()`),
+//!   and reading a font file once while trees use it rather than once per
+//!   parse.
 //!
-//! `usvg.Options.imageHrefResolver` and `fontResolver` take them
-//! (`Config::providers`), and the helpers pass a fresh one of each to every
-//! parse.
+//! `usvg.Resolvers.imageHref` and `font` take them (`Config::providers`), and
+//! the helpers pass a fresh one of each to every parse.
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
@@ -81,39 +82,41 @@ pub(crate) fn href_resolver(fence: Arc<Fence>, misses: Misses) -> usvg::ImageHre
         // Also what a nested SVG's own images go through: usvg forwards
         // `resolve_data` into the sub-document's options.
         resolve_data: checked(usvg::ImageHrefResolver::default_data_resolver()),
-        resolve_string: Box::new(move |href: &str, opts: &usvg::Options| {
-            // 1. buffer supplied by JS -- let usvg sniff the format itself.
-            // One it cannot use (refused, or not an image at all) is a miss
-            // like any other, not an image that silently vanishes.
-            if let Some(data) = fence.images.get(href)
-                && let Some(kind) = sniff("text/plain", data.clone(), opts)
-            {
-                return Some(kind);
-            }
-            // 2. a file under the directory, and nowhere else. usvg's default
-            // reads any absolute path, and a relative one off the working
-            // directory, so an untrusted document could pull local files into
-            // its pixels or `toString()` output, or exhaust memory reading
-            // `/dev/zero`. Read here rather than through usvg's string
-            // resolver, which re-opens the path by name after the checks. Its
-            // format rule is kept: SVG by extension, magic otherwise.
-            let dir = fence.dir.as_deref().or(opts.resources_dir.as_deref());
-            if let Some(path) = under(href, dir, fence.root.as_deref())
-                && let Some(data) = read_regular(&path)
-            {
-                let svg = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
-                let mime = if svg { "image/svg+xml" } else { "text/plain" };
-                if let Some(kind) = sniff(mime, Arc::new(data), opts) {
+        resolve_string: Box::new(
+            move |href: &str, opts: &usvg::Options, res: &usvg::Resolvers| {
+                // 1. buffer supplied by JS -- let usvg sniff the format itself.
+                // One it cannot use (refused, or not an image at all) is a miss
+                // like any other, not an image that silently vanishes.
+                if let Some(data) = fence.images.get(href)
+                    && let Some(kind) = sniff("text/plain", data.clone(), opts, res)
+                {
                     return Some(kind);
                 }
-            }
-            // 3. give up, but note it
-            misses.note(href);
-            None
-        }),
+                // 2. a file under the directory, and nowhere else. usvg's default
+                // reads any absolute path, and a relative one off the working
+                // directory, so an untrusted document could pull local files into
+                // its pixels or `toString()` output, or exhaust memory reading
+                // `/dev/zero`. Read here rather than through usvg's string
+                // resolver, which re-opens the path by name after the checks. Its
+                // format rule is kept: SVG by extension, magic otherwise.
+                let dir = fence.dir.as_deref().or(opts.resources_dir.as_deref());
+                if let Some(path) = under(href, dir, fence.root.as_deref())
+                    && let Some(data) = read_regular(&path)
+                {
+                    let svg = path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+                    let mime = if svg { "image/svg+xml" } else { "text/plain" };
+                    if let Some(kind) = sniff(mime, Arc::new(data), opts, res) {
+                        return Some(kind);
+                    }
+                }
+                // 3. give up, but note it
+                misses.note(href);
+                None
+            },
+        ),
     }
 }
 
@@ -129,7 +132,7 @@ fn checked(
     resolve: usvg::ImageHrefDataResolverFn<'static>,
 ) -> usvg::ImageHrefDataResolverFn<'static> {
     Box::new(
-        move |mime: &str, data: Arc<Vec<u8>>, opts: &usvg::Options| {
+        move |mime: &str, data: Arc<Vec<u8>>, opts: &usvg::Options, res: &usvg::Resolvers| {
             if data.starts_with(&[0x1f, 0x8b]) {
                 log::warn!(
                     "{}: image refused, SVGZ is not supported",
@@ -165,7 +168,7 @@ fn checked(
                     }
                 }
             }
-            resolve(mime, data, opts)
+            resolve(mime, data, opts, res)
         },
     )
 }
@@ -180,32 +183,110 @@ fn under(href: &str, dir: Option<&Path>, root: Option<&Path>) -> Option<PathBuf>
     path.starts_with(&root).then_some(path)
 }
 
-/// The resolver is `Send + Sync` too, so instead of calling into JS this wraps
-/// the default selector and notes every named family the database does not
-/// carry -- i.e. text that silently fell back.
-pub(crate) fn font_resolver(misses: Misses) -> usvg::FontResolver<'static> {
-    let select = usvg::FontResolver::default_font_selector();
-    usvg::FontResolver {
-        select_font: Box::new(
-            move |font: &usvg::Font, db: &mut Arc<usvg::fontdb::Database>| {
-                for family in font.families() {
-                    let usvg::FontFamily::Named(name) = family else {
-                        continue; // serif/sans-serif/... always map to something
-                    };
-                    // ponytail: name presence over `faces()`, weight and style
-                    // ignored. Switch to `Database::query` if that granularity
-                    // ever matters.
-                    let known = db
-                        .faces()
-                        .any(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)));
-                    if !known {
-                        misses.note(name);
-                    }
-                }
-                select(font, db)
-            },
-        ),
-        select_fallback: usvg::FontResolver::default_fallback_selector(),
+/// Font file bytes.
+type Bytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
+
+/// The font files a [`Noting`] resolver read, by path, held weakly: a file
+/// in use by a tree (its glyphs keep its `FontData`) is read once, whatever
+/// the database, the resolver or the face of a collection asking for it, and
+/// its bytes are freed with the last tree using them. Dead entries are
+/// pruned on every insert.
+static FILES: Mutex<Vec<(PathBuf, std::sync::Weak<dyn AsRef<[u8]> + Send + Sync>)>> =
+    Mutex::new(Vec::new());
+
+/// `path`'s bytes, if a tree still holds them.
+fn file_in_use(path: &Path) -> Option<Bytes> {
+    // Poison-tolerant: the list only caches, and a panic elsewhere must not
+    // take text rendering down with it.
+    let files = FILES.lock().unwrap_or_else(|e| e.into_inner());
+    files.iter().find(|(p, _)| p == path)?.1.upgrade()
+}
+
+/// `data`, read from `path`, as the bytes every later load shares, unless a
+/// concurrent load got there first: then its bytes.
+fn share_file(path: &Path, data: Bytes) -> Bytes {
+    let mut files = FILES.lock().unwrap_or_else(|e| e.into_inner());
+    files.retain(|(_, w)| w.strong_count() > 0);
+    if let Some(live) = files
+        .iter()
+        .find(|(p, _)| p == path)
+        .and_then(|(_, w)| w.upgrade())
+    {
+        return live;
+    }
+    files.push((path.to_owned(), Arc::downgrade(&data)));
+    data
+}
+
+/// usvg's `FontdbResolver` over `db`, noting every named family the database
+/// does not carry -- i.e. text that silently fell back -- and loading each
+/// face once per database. `Send + Sync`, as usvg wants, so nothing here
+/// calls into JS.
+pub(crate) struct Noting {
+    db: Arc<usvg::fontdb::Database>,
+    select: usvg::FontdbResolver,
+    misses: Misses,
+}
+
+impl Noting {
+    pub(crate) fn new(db: Arc<usvg::fontdb::Database>, misses: Misses) -> Self {
+        let for_select = db.clone();
+        Self {
+            select: usvg::FontdbResolver::new(move || for_select),
+            db,
+            misses,
+        }
+    }
+}
+
+impl usvg::FontResolver for Noting {
+    fn select_font(&self, font: &usvg::Font) -> Option<usvg::FontKey> {
+        for family in font.families() {
+            let usvg::FontFamily::Named(name) = family else {
+                continue; // serif/sans-serif/... always map to something
+            };
+            // ponytail: name presence over `faces()`, weight and style
+            // ignored. Switch to `Database::query` if that granularity
+            // ever matters.
+            let known = self
+                .db
+                .faces()
+                .any(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)));
+            if !known {
+                self.misses.note(name);
+            }
+        }
+        self.select.select_font(font)
+    }
+
+    fn select_fallback(
+        &self,
+        c: char,
+        font: &usvg::Font,
+        used: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
+        self.select.select_fallback(c, font, used)
+    }
+
+    fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        // The keys are `FontdbResolver`'s, an index into the database's
+        // faces. A face in memory is shared as it is; a file is read
+        // outside the lock (a race reads it twice, one copy kept).
+        let face = self.db.faces().nth(usize::try_from(key.0).ok()?)?;
+        let usvg::fontdb::Source::File(path) = &face.source else {
+            return self.select.load(key);
+        };
+        if let Some(data) = file_in_use(path) {
+            return Some(usvg::FontData {
+                data,
+                index: face.index,
+            });
+        }
+        let read = self.select.load(key)?;
+        Some(usvg::FontData {
+            data: share_file(path, read.data),
+            index: read.index,
+        })
     }
 }
 
@@ -301,25 +382,37 @@ impl GuardImageHrefResolver {
     }
 }
 
-/// usvg's font selection, recording the named families the database does
-/// not carry: the provider for `usvg.Options.fontResolver`. Text in such a
-/// family is drawn with a fallback face, or not at all.
+/// usvg's font selection over a `fontdb.Database`, recording the named
+/// families the database does not carry: a provider for
+/// `usvg.Resolvers.font`. Text in such a family is drawn with a fallback
+/// face, or not at all.
 ///
-/// `misses()` lists them. Use one instance per parse: an instance used for
-/// several lists the misses of them all.
+/// Every resolver shares the font files it read: a file used by several
+/// parses, or several faces of one collection, is read once while a tree
+/// uses it, and its bytes are freed with the last tree using them.
+///
+/// `misses()` lists the missing families. Use one instance per parse: an
+/// instance used for several lists the misses of them all.
 #[napi(namespace = "guard", js_name = "FontResolver")]
 pub struct GuardFontResolver {
-    inner: Slot<Misses>,
+    inner: Slot<(Arc<Noting>, Misses)>,
 }
 
 #[napi(namespace = "guard")]
 impl GuardFontResolver {
-    #[allow(clippy::new_without_default)] // a JS constructor
+    /// Over `db`, shared rather than copied; left out, an empty database,
+    /// with which text renders nothing. The resolver keeps the database as it
+    /// is now: a font loaded into `db` later (copy on write) is not seen.
     #[napi(constructor)]
-    pub fn new() -> Self {
-        Self {
-            inner: Slot::new(Misses::default()),
-        }
+    pub fn new(db: Option<&crate::FontdbDatabase>) -> std::result::Result<Self, Error<String>> {
+        let db = match db {
+            Some(d) => d.__ref()?.clone(),
+            None => Arc::new(usvg::fontdb::Database::new()),
+        };
+        let misses = Misses::default();
+        Ok(Self {
+            inner: Slot::new((Arc::new(Noting::new(db, misses.clone())), misses)),
+        })
     }
 
     /// The named families the database lacked, each once, in the order met:
@@ -327,11 +420,13 @@ impl GuardFontResolver {
     /// once they settled.
     #[napi]
     pub fn misses(&self) -> std::result::Result<Vec<String>, Error<String>> {
-        Ok(self.inner.get("FontResolver")?.list())
+        Ok(self.inner.get("FontResolver")?.1.list())
     }
 
-    /// Every later call throws `Disposed`, and so does passing it to a parse.
-    /// Harmless twice.
+    /// Drops this instance's hold on the database now, not at garbage
+    /// collection: every later call throws `Disposed`, and so does passing
+    /// it to a parse. A parse already running keeps what it holds. Harmless
+    /// twice.
     #[napi]
     pub fn dispose(&mut self) -> std::result::Result<(), Error<String>> {
         self.inner.dispose("FontResolver")
@@ -345,10 +440,31 @@ impl GuardFontResolver {
 }
 
 impl GuardFontResolver {
-    /// The resolver a parse uses, sharing this instance's misses.
+    /// The resolver a parse borrows, shared with this instance.
     pub(crate) fn resolver(
         &self,
-    ) -> std::result::Result<usvg::FontResolver<'static>, Error<String>> {
-        Ok(font_resolver(self.inner.get("FontResolver")?.clone()))
+    ) -> std::result::Result<Arc<dyn usvg::FontResolver>, Error<String>> {
+        Ok(self.inner.get("FontResolver")?.0.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_shared_while_used_and_freed_after() {
+        let path = Path::new("/fonts/a-file-is-shared.ttc");
+        assert!(file_in_use(path).is_none());
+        let first: Bytes = Arc::new(vec![1u8, 2, 3]);
+        let kept = share_file(path, first.clone());
+        assert!(Arc::ptr_eq(&kept, &first));
+        // A racing second read gets the first copy.
+        let again = share_file(path, Arc::new(vec![1u8, 2, 3]));
+        assert!(Arc::ptr_eq(&again, &first));
+        assert!(Arc::ptr_eq(&file_in_use(path).expect("in use"), &first));
+        drop((first, kept, again));
+        // No tree holds it: the cache does not keep it alive.
+        assert!(file_in_use(path).is_none());
     }
 }

@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 toy-dep = { path = "../toy-dep" }
+toy-fx = { path = "../toy-fx" }
 
 [features]
 # On in the toy binding, which says so (`Config::features`): `Canvas::area`.

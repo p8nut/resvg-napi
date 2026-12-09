@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { testFonts, renderNodePng } from './support.mjs';
 import binding from '../index.js';
-const { usvg } = binding;
+const { usvg, guard } = binding;
 
 const { db, family } = testFonts(binding);
 
@@ -16,7 +16,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="90">
   <rect id="notext" width="5" height="5"/>
 </svg>`;
 
-const tree = usvg.Tree.fromStr(svg, { fontdb: db, fontFamily: family });
+const tree = usvg.Tree.fromStr(svg, { fontFamily: family }, { font: new guard.FontResolver(db) });
 const text = (id) => tree.nodeById(id).value;
 
 // 1. a rect is a path node, not a text one

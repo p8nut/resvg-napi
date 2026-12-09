@@ -91,7 +91,7 @@ pub fn js_conv(
         (Js::U8 | Js::U16 | Js::U32, Method) => plain(quote!(u32), saturating),
         (Js::U8 | Js::U16, _) => plain(quote!(u32), quote!(u32::from(#d))),
         (Js::U32, _) => plain(quote!(u32), d),
-        (Js::Count, Carried) => return None,
+        (Js::Count, Carried) => plain(quote!(u32), quote!(u32::try_from(#d).unwrap_or(u32::MAX))),
         (Js::Count, _) => plain(quote!(u32), saturating),
         (Js::Str, _) => plain(quote!(String), quote!(#a.to_string())),
         (Js::Path, _) => plain(quote!(String), quote!(#a.to_string_lossy().into_owned())),
@@ -119,6 +119,13 @@ pub fn js_conv(
         (Js::Owned(t), Getter | Method | Carried) => {
             let c = format_ident!("{t}");
             plain(quote!(#c), quote!(#c::__from((#d).clone())))
+        }
+        (Js::OptOwned(t), Getter | Method) => {
+            let c = format_ident!("{t}");
+            plain(
+                quote!(Option<#c>),
+                quote!(#a.map(|x| #c::__from(x.clone()))),
+            )
         }
         (Js::OptClass(t), Getter | Method) => {
             let c = format_ident!("{t}");
@@ -234,6 +241,13 @@ pub fn js_conv(
             let info = &vocab.payload[t];
             let (ety, conv) = (info.either_ty(t), info.conv_ident(t));
             plain(quote!(#ety), quote!(#conv(#by_ref)))
+        }
+        // Carried by another union's variant: the binding is a reference
+        // already (`payload_blocker` allows one holding no class).
+        (Js::PayloadEnum(t), Carried) => {
+            let info = &vocab.payload[t];
+            let (ety, conv) = (info.either_ty(t), info.conv_ident(t));
+            plain(quote!(#ety), quote!(#conv(#a)))
         }
         (Js::Tag4, Getter | Field) => plain(
             quote!(String),
@@ -942,6 +956,35 @@ pub fn data_members(
             _ => None,
         };
         let is_ref = raw.is_some_and(|i| matches!(Shape::of(i), Shape::Ref { .. }));
+        // A tuple of mapped values is a JS array of them (`[number, number]`),
+        // each element converted as a union's payload is.
+        if let Some(Shape::Tuple(elems)) = raw.map(|i| Shape::of(unref(i)))
+            && let Some(convs) = elems
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    let x = format_ident!("x{i}");
+                    let c = js_conv(&vocab.classify(t)?, t, vocab, &quote!(#x), Site::Carried)?;
+                    Some((x, c))
+                })
+                .collect::<Option<Vec<_>>>()
+        {
+            let binds = convs.iter().map(|(x, _)| x);
+            let tys = convs.iter().map(|(_, c)| &c.ty);
+            let exprs = convs.iter().map(|(_, c)| &c.expr);
+            let opt = if is_ref {
+                quote!(#access)
+            } else {
+                quote!(#access.as_ref())
+            };
+            out.push(Member {
+                id,
+                jsty: quote!(Option<(#(#tys),*)>),
+                value: quote!(#opt.map(|(#(#binds),*)| (#(#exprs),*))),
+                stepped: false,
+            });
+            return;
+        }
         match raw
             .map(unref)
             .and_then(|i| vocab.classify(i).map(|j| (i, j)))
@@ -959,6 +1002,22 @@ pub fn data_members(
                     id,
                     jsty: quote!(Option<f64>),
                     value: access,
+                    stepped: false,
+                });
+            }
+            // Integers widen to their JS form, which cannot fail.
+            Some((_, j @ (Js::Bool | Js::I32 | Js::I16 | Js::U8 | Js::U16 | Js::U32))) => {
+                let (jsty, value) = match j {
+                    Js::Bool => (quote!(bool), access),
+                    Js::I32 => (quote!(i32), access),
+                    Js::I16 => (quote!(i32), quote!(#access.map(i32::from))),
+                    Js::U32 => (quote!(u32), access),
+                    _ => (quote!(u32), quote!(#access.map(u32::from))),
+                };
+                out.push(Member {
+                    id,
+                    jsty: quote!(Option<#jsty>),
+                    value,
                     stepped: false,
                 });
             }
@@ -1096,7 +1155,7 @@ pub fn object_struct(
     if members.is_empty() || !skipped.is_empty() {
         return (TokenStream::new(), skipped, reached);
     }
-    let name = format_ident!("{}", ty);
+    let name = data_ident(ty);
     let up = upstream_path(ty, modules, root);
     let decls = members.iter().map(|m| {
         let (id, t) = (&m.id, &m.jsty);
@@ -1201,12 +1260,15 @@ pub fn value_class(
 /// reports the handle types those accessors reach in turn. A handle whose
 /// upstream type derives `Clone` gets its `&mut self` methods through
 /// `Arc::make_mut`, copy on write; the rest are read-only.
-pub fn wrapper_class(
-    files: &[syn::File],
+pub fn wrapper_class<'f>(
+    files: &'f [syn::File],
     ty: &str,
     vocab: &Vocab,
     modules: &BTreeMap<String, String>,
     root: &TokenStream,
+    // The sources of a Deref target keyed by another crate's module
+    // (`dep::Bag`), when it is one: its methods are read there.
+    elsewhere: &dyn Fn(&str) -> Option<&'f [syn::File]>,
 ) -> (TokenStream, Vec<Skip>, BTreeSet<String>) {
     let name = wrapper_ident(ty);
     let path = wrapper_path(ty, modules, root);
@@ -1222,6 +1284,7 @@ pub fn wrapper_class(
     let mut skipped = Vec::new();
     let mut current = Some(ty.rsplit("::").next().unwrap_or(ty).to_string());
     let inner = quote!(self.inner);
+    let mut files = files;
     for depth in 0.. {
         let Some(t) = current.take() else { break };
         // A chain this long is upstream changing shape, not a deeper class:
@@ -1243,7 +1306,12 @@ pub fn wrapper_class(
         );
         methods.extend(code);
         skipped.extend(sk);
-        current = deref_target(files, &t);
+        current = deref_target(files, &t).map(|next| {
+            if let Some(there) = elsewhere(&next) {
+                files = there;
+            }
+            bare(&next).to_string()
+        });
     }
     let reached = skipped
         .iter()
@@ -1847,7 +1915,11 @@ pub fn constants(
 /// 3.7), so a prefix would reach JavaScript. Each part's constants go in a
 /// module of their own instead (`toy_consts`), where no other part's can
 /// clash with them.
-pub fn namespaced(parts: &[(&str, TokenStream)], shared: &BTreeSet<String>) -> Surfaces {
+pub fn namespaced(
+    parts: &[(&str, TokenStream)],
+    shared: &BTreeSet<String>,
+    prefixed: &BTreeSet<String>,
+) -> Surfaces {
     let mut report: Vec<String> = Vec::new();
     let parsed: Vec<(&str, syn::File)> = parts
         .iter()
@@ -1881,6 +1953,20 @@ pub fn namespaced(parts: &[(&str, TokenStream)], shared: &BTreeSet<String>) -> S
             .map(item_name)
             .collect();
         for item in &file.items {
+            // Named with this namespace's prefix already: a type keyed by the
+            // module a re-exported crate is (`dep::Color` is `DepColor`,
+            // `vocab::data_ident`), listed in `prefixed`. It keeps its ident,
+            // and its JS name is the rest. Any other name starting with the
+            // prefix (`FontData` in a `font` namespace) is the type's own.
+            let prefixed = |id: &proc_macro2::Ident| {
+                let name = id.to_string();
+                if !prefixed.contains(&name) {
+                    return None;
+                }
+                name.strip_prefix(pascal.as_str())
+                    .filter(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
+                    .map(|rest| (id.clone(), rest.to_string()))
+            };
             let (id, new) = match item {
                 Item::Struct(s) => (&s.ident, format_ident!("{pascal}{}", s.ident)),
                 Item::Enum(e) => (&e.ident, format_ident!("{pascal}{}", e.ident)),
@@ -1910,7 +1996,11 @@ pub fn namespaced(parts: &[(&str, TokenStream)], shared: &BTreeSet<String>) -> S
                 }
                 _ => continue,
             };
-            let js = id.to_string();
+            let (new, js) = match item {
+                Item::Struct(_) | Item::Enum(_) => prefixed(id),
+                _ => None,
+            }
+            .unwrap_or((new, id.to_string()));
             // Taken by an earlier namespace -- unless `shared` lets two
             // namespaces have the name: classes only ever built by the class
             // they are called on.
@@ -2507,6 +2597,66 @@ pub fn enum_input(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A type keyed by the module a re-exported crate is (`fx::Color`,
+    /// `data_ident` `FxColor`) goes in that crate's part named with its
+    /// prefix already: kept, its JS name the rest, and the other part's
+    /// reference to it resolved; the other part's own `Color` is its own.
+    #[test]
+    fn a_prefixed_item_keeps_its_name() {
+        let parts = [
+            (
+                "toy",
+                quote! {
+                    #[napi(object)] pub struct Color { pub red: u32 }
+                    #[napi(object)] pub struct Link { pub tint: FxColor, pub own: Color }
+                },
+            ),
+            (
+                "fx",
+                quote! {
+                    #[napi(object)] pub struct FxColor { pub r: f64 }
+                    #[napi(object)] pub struct FxRate { pub hz: f64 }
+                },
+            ),
+        ];
+        let listed = BTreeSet::from(["FxColor".to_string()]);
+        let out = namespaced(&parts, &BTreeSet::new(), &listed)
+            .namespaced
+            .to_string();
+        // Not listed: a name of its own that starts with the prefix.
+        assert!(out.contains("pub struct FxFxRate"), "{out}");
+        assert!(
+            out.contains("js_name = \"FxRate\" , namespace = \"fx\""),
+            "{out}"
+        );
+        assert!(out.contains("pub struct FxColor"), "{out}");
+        assert!(!out.contains("FxFxColor"), "{out}");
+        assert!(
+            out.contains("js_name = \"Color\" , namespace = \"fx\""),
+            "{out}"
+        );
+        assert!(out.contains("pub tint : FxColor"), "{out}");
+        assert!(out.contains("pub own : ToyColor"), "{out}");
+    }
+
+    /// A `usize` carried by a union's variant saturates into a `u32`.
+    #[test]
+    fn a_carried_count_saturates() {
+        let c = js_conv(
+            &Js::Count,
+            &syn::parse_quote!(usize),
+            &Vocab::default(),
+            &quote!(x),
+            Site::Carried,
+        )
+        .expect("a carried count maps");
+        assert_eq!(c.ty.to_string(), "u32");
+        assert_eq!(
+            c.expr.to_string(),
+            "u32 :: try_from (* x) . unwrap_or (u32 :: MAX)"
+        );
+    }
 
     /// One table: a kind that both a getter and a method can return has the
     /// same JS type at both, whatever expression each uses to get there.

@@ -1,0 +1,8 @@
+[package]
+name = "toy-fx"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0 OR MIT"
+description = "Effects the toy crate re-exports as `toy::fx`: napi-gen discovers it, keying the types whose names another crate has by that module"
+publish = false

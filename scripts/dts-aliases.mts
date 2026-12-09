@@ -11,6 +11,9 @@
 // came with an alias naming that prefix, which is invisible from JS
 // everywhere else. Nothing reads the aliases; `scripts/api-diff.mjs`
 // ignores them.
+//
+// It also declares `private constructor()` in each class with none
+// (`privateConstructors`), so TypeScript refuses what napi refuses.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /**
@@ -31,12 +34,33 @@ export function dropAliases(text: string): string {
   return out.join('\n');
 }
 
+/**
+ * `text` with `private constructor()` in every class that declares no
+ * constructor: napi gives such a class none at runtime (`new` throws), and
+ * TypeScript would otherwise accept `new usvg.FontKey()`.
+ */
+export function privateConstructors(text: string): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    out.push(line);
+    const head = line.match(/^(\s*)export (?:declare )?class [\w$]+\b.*\{$/);
+    if (!head) continue;
+    const end = lines.indexOf(`${head[1]}}`, i + 1);
+    const body = lines.slice(i + 1, end === -1 ? undefined : end);
+    const own = new RegExp(`^${head[1]}  (?:private |protected )?constructor\\(`);
+    if (!body.some((l) => own.test(l))) out.push(`${head[1]}  private constructor()`);
+  }
+  return out.join('\n');
+}
+
 if (import.meta.main) {
   const given = process.argv.slice(2);
   const files = given.length ? given : ['index.d.ts', 'resvg-napi.wasi.d.cts'].filter((f) => existsSync(f));
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
-    const kept = dropAliases(text);
+    const kept = privateConstructors(dropAliases(text));
     if (kept !== text) writeFileSync(f, kept);
   }
 }

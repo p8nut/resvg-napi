@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropAliases } from './dts-aliases.mts';
+import { dropAliases, privateConstructors } from './dts-aliases.mts';
 
 test('drops the alias napi prints after a class, and nothing else', () => {
   const text = [
@@ -38,4 +38,40 @@ test('drops the alias napi prints after a class, and nothing else', () => {
       '',
     ].join('\n'),
   );
+});
+
+test('declares a private constructor in a class with none, once', () => {
+  const text = [
+    'export declare namespace usvg {',
+    '  export class Key {',
+    '    get disposed(): boolean',
+    '  }',
+    '  export class Db {',
+    '    constructor()',
+    '    /** A nested `constructor(` in a doc. */',
+    '  }',
+    '}',
+    'export declare class Counter {',
+    '}',
+  ].join('\n');
+  const once = privateConstructors(text);
+  assert.equal(
+    once,
+    [
+      'export declare namespace usvg {',
+      '  export class Key {',
+      '    private constructor()',
+      '    get disposed(): boolean',
+      '  }',
+      '  export class Db {',
+      '    constructor()',
+      '    /** A nested `constructor(` in a doc. */',
+      '  }',
+      '}',
+      'export declare class Counter {',
+      '  private constructor()',
+      '}',
+    ].join('\n'),
+  );
+  assert.equal(privateConstructors(once), once);
 });

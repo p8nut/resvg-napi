@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import binding from '../index.js';
 import { testFonts, testFontFile } from './support.mjs';
-const { fontdb, usvg } = binding;
+const { fontdb, usvg, guard } = binding;
 
 // 1. which artifact is loaded: the native addon, or the WASI module when
 //    NAPI_RS_NATIVE_LIBRARY_PATH points at its loader (npm run test:wasi).
@@ -68,7 +68,7 @@ const tree = usvg.Tree.fromStr(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xl
   <text id="v" x="300" y="20" writing-mode="tb" font-size="12">vertical</text>
   <text font-size="14"><textPath xlink:href="#curve">along a path</textPath></text>
   <image id="im" x="160" y="10" width="60" height="40" xlink:href="data:image/png;base64,${png}"/>
-</svg>`, { fontdb: fonts.db, fontFamily: fonts.family });
+</svg>`, { fontFamily: fonts.family }, { font: new guard.FontResolver(fonts.db) });
 
 // Zero-argument methods are read off index.d.ts, class by class (the same
 // name takes an argument elsewhere: `Rect.transform(ts)`), so a method the

@@ -37,8 +37,17 @@ const messageOf = (e) => (typeof e === 'object' && e !== null && 'message' in e 
 /** gzip magic: what usvg would try to inflate, with no size limit. */
 const gzipped = (data) => typeof data !== 'string' && data[0] === 0x1f && data[1] === 0x8b;
 const isSource = (v) => typeof v === 'string' || v instanceof Uint8Array;
+/**
+ * Throws on a `fontdb` key, the option resvg 0.51 removed: napi ignores an
+ * unknown key, so the parse would silently use other fonts.
+ */
+function refuseFontdb(options) {
+    if ('fontdb' in options) {
+        throw new TypeError('fontdb: removed with resvg 0.51; pass `fonts` (a fontdb.Database) instead');
+    }
+}
 /** Keys the helpers read themselves; everything else is `usvg.Options`. */
-function usvgOptions({ fonts, images, resourcesRoot, signal, width, height, scale, background, crop, maxPixels, ...options }) {
+function usvgOptions({ fonts, images, resourcesRoot, signal, imageHrefResolver, fontResolver, width, height, scale, background, crop, maxPixels, ...options }) {
     return options;
 }
 // --- Numbers, as Rust computes them ------------------------------------------
@@ -296,16 +305,18 @@ function ensureIds(svg) {
  * `usvg.Tree.fromStr` resolves `<image href>` from any local path instead.
  *
  * @param binding  the binding (native or wasm): `{ usvg, guard }`
- * @param options  `usvg.Options` (`fontdb`, `fontFamily`, `resourcesDir`...),
- *                 plus the resolver's `images` and `resourcesRoot`
+ * @param options  `usvg.Options` (`fontFamily`, `resourcesDir`...), plus the
+ *                 resolver's `images` and `resourcesRoot`, and the `fonts`
+ *                 a fresh `guard.FontResolver` selects from
  * @returns (svg) => usvg.Tree
  */
 export function guardedParse(binding, options = {}) {
     const { usvg, guard } = binding;
-    const { images, resourcesRoot, ...parseOptions } = options;
-    return (svg) => usvg.Tree.fromStr(svg, {
-        ...parseOptions,
-        imageHrefResolver: new guard.ImageHrefResolver({ images, resourcesRoot }),
+    refuseFontdb(options);
+    const { images, resourcesRoot, fonts, ...parseOptions } = options;
+    return (svg) => usvg.Tree.fromStr(svg, parseOptions, {
+        imageHref: new guard.ImageHrefResolver({ images, resourcesRoot }),
+        font: new guard.FontResolver(fonts),
     });
 }
 /**
@@ -482,17 +493,17 @@ function build(binding) {
      * reference to the faces, so the database goes with the resolvers.
      */
     function prepare(options, fonts, ownsFonts) {
-        const owned = ownsFonts ? [fonts] : [];
+        const owned = ownsFonts && fonts ? [fonts] : [];
         try {
             const images = options.imageHrefResolver
                 ?? new guard.ImageHrefResolver({ images: options.images, resourcesRoot: options.resourcesRoot });
             if (!options.imageHrefResolver)
                 owned.push(images);
-            const families = options.fontResolver ?? new guard.FontResolver();
+            const families = options.fontResolver ?? new guard.FontResolver(fonts);
             if (!options.fontResolver)
                 owned.push(families);
-            const opts = { ...usvgOptions(options), fontdb: fonts, imageHrefResolver: images, fontResolver: families };
-            return { opts, images, families, owned };
+            const opts = usvgOptions(options);
+            return { opts, resolvers: { imageHref: images, font: families }, images, families, owned };
         }
         catch (e) {
             release({ owned });
@@ -504,17 +515,26 @@ function build(binding) {
         for (const p of owned)
             p.dispose();
     }
-    const misses = (tree, { images, families }) => ({ tree, pendingImages: images.misses(), pendingFonts: families.misses() });
-    /** The fonts a parse asked for; `fontdb`, usvg's name, is read too. */
-    const given = (options) => options.fonts ?? options.fontdb;
+    const misses = (tree, { images, families }) => ({
+        tree,
+        pendingImages: images.misses(),
+        pendingFonts: families instanceof guard.FontResolver ? families.misses() : [],
+    });
+    /** The fonts a parse asked for. */
+    function given(options) {
+        refuseFontdb(options);
+        return options.fonts;
+    }
     function parse(svg, options) {
         options ??= {};
         check(svg);
         const asked = given(options);
-        const fonts = asked == null ? systemFonts() : database(asked);
-        const p = prepare(options, fonts, asked != null && fonts !== asked);
+        // A resolver of the caller's own has its database: no fonts scanned.
+        const fonts = options.fontResolver ? null : asked == null ? systemFonts() : database(asked);
+        const p = prepare(options, fonts, asked != null && fonts !== null && fonts !== asked);
         try {
-            const tree = typeof svg === 'string' ? usvg.Tree.fromStr(svg, p.opts) : usvg.Tree.fromData(svg, p.opts);
+            const tree = typeof svg === 'string' ? usvg.Tree.fromStr(svg, p.opts, p.resolvers)
+                : usvg.Tree.fromData(svg, p.opts, p.resolvers);
             return misses(tree, p);
         }
         catch (e) {
@@ -529,12 +549,13 @@ function build(binding) {
         const { signal } = options;
         check(svg);
         const asked = given(options);
-        const fonts = asked == null ? await systemFontsAsync(signal) : database(asked);
-        const p = prepare(options, fonts, asked != null && fonts !== asked);
+        const fonts = options.fontResolver ? null
+            : asked == null ? await systemFontsAsync(signal) : database(asked);
+        const p = prepare(options, fonts, asked != null && fonts !== null && fonts !== asked);
         try {
             const tree = await (typeof svg === 'string'
-                ? usvg.Tree.fromStrAsync(svg, p.opts, signal)
-                : usvg.Tree.fromDataAsync(svg, p.opts, signal));
+                ? usvg.Tree.fromStrAsync(svg, p.opts, p.resolvers, signal)
+                : usvg.Tree.fromDataAsync(svg, p.opts, p.resolvers, signal));
             return misses(tree, p);
         }
         catch (e) {

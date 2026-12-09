@@ -46,8 +46,8 @@ test('util.inspect prints the cheap methods under the class name', () => {
 test('the namespace mirrors the crate: Rust names, a prefix JS never sees', () => {
   const ns = toy.toy;
   assert.deepEqual(Object.keys(ns).sort(), [
-    'Album', 'Canvas', 'Color', 'Counter', 'Dictionary', 'Direction', 'Dot', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
-    'OriginInline', 'OriginPinned', 'PaintErrorCode', 'ParseErrorCode', 'SCALE', 'STRICT', 'Scene', 'Stamp', 'Tally', 'Upper', 'Vec2', 'Words', 'boom', 'boomAsync', 'copies', 'count', 'countAsync', 'paint',
+    'Album', 'Bag', 'Canvas', 'Color', 'Counter', 'Dictionary', 'Direction', 'Dot', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
+    'OriginInline', 'OriginPinned', 'PaintErrorCode', 'ParseErrorCode', 'Pouch', 'SCALE', 'STRICT', 'Scene', 'Stamp', 'Tally', 'Upper', 'Vec2', 'Words', 'boom', 'boomAsync', 'copies', 'count', 'countAsync', 'paint',
     'paintAsync',
     'report', 'respell', 'respellAsync', 'share', 'shared',
     'spin', 'spinAsync', 'visit',
@@ -868,6 +868,35 @@ test('a path or string bound takes a string', () => {
   const album = toy.toy.Scene.demo().album();
   assert.equal(album.isAlbum('a/b.album'), true);
   assert.equal(album.isAlbum('a/b.txt'), false);
+});
+
+// `Bag<T>`, `Slot<T>` and `Piece<T>` are generic: the binding reads them as
+// holding `Gem`s (`Config::instantiate`), under their own names. `Pouch`
+// derefs to a `Bag<Gem>`: its handle has the bag's readers too, those of
+// `impl<T> Bag<T>` and of `impl Bag<Gem>`, not `impl Bag<u8>`'s.
+test('a generic type maps as its instantiation, and through a Deref to it', () => {
+  const pouch = toy.toy.Scene.demo().pouch();
+  assert.ok(pouch instanceof toy.toy.Pouch);
+  assert.equal(pouch.owner(), 'ana');
+  assert.equal(pouch.label(), 'gems');
+  assert.equal(pouch.len(), 3);
+  assert.equal(pouch.isEmpty(), false);
+  assert.equal(pouch.carats(), 5);
+  assert.deepEqual(pouch.slots(), [
+    { piece: { type: 'held', value: { carats: 3 } }, weight: 0.5 },
+    { piece: { type: 'pebble', value: 7 }, weight: 2 },
+    { piece: { type: 'held', value: { carats: 2 } }, weight: 0.25 },
+  ]);
+  assert.equal(pouch.bytes, undefined);
+  assert.equal(pouch.map, undefined);
+
+  // The class, built as `toy::Bag::<toy::Gem>::new`.
+  const bag = new toy.toy.Bag('empty');
+  assert.equal(bag.label(), 'empty');
+  assert.equal(bag.isEmpty(), true);
+  assert.deepEqual(bag.slots(), []);
+  assert.equal(bag.carats(), 0);
+  assert.equal(bag.bytes, undefined);
 });
 
 // `f64` and `&[f64]` cross as they are (an `f32` would read `0.1` as

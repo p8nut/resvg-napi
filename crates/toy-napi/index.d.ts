@@ -39,6 +39,9 @@ export declare namespace toy {
   export interface Album {
     [Symbol.dispose](): void
   }
+  export interface Bag {
+    [Symbol.dispose](): void
+  }
   export interface Canvas {
     [Symbol.dispose](): void
   }
@@ -70,6 +73,9 @@ export declare namespace toy {
     [Symbol.dispose](): void
   }
   export interface OriginPinned {
+    [Symbol.dispose](): void
+  }
+  export interface Pouch {
     [Symbol.dispose](): void
   }
   export interface Scene {
@@ -367,6 +373,34 @@ export declare namespace toy {
      * Drops this instance's value now, not at garbage collection: every later
      * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
      * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
+  /**
+   * Pieces, each with a weight, generic over what a held piece is.
+   *
+   * A `toy::Bag`, owned. A method that consumes it in Rust leaves this
+   * instance spent: every later call throws.
+   */
+  export class Bag {
+    /** An empty bag called `label`. */
+    constructor(label: string)
+    label(): string
+    slots(): Array<toy.Slot>
+    len(): number
+    isEmpty(): boolean
+    /** The carats of every gem held. */
+    carats(): number
+    /**
+     * Frees the value now, not at garbage collection: every later call throws
+     * `Disposed`.
+     * Throws `Leased` while an async call is using it.
+     * Also `[Symbol.dispose]` where the runtime has the symbol, for `using`.
+     * Harmless twice.
      */
     dispose(): void
     /** Whether `dispose()` has been called. */
@@ -686,6 +720,26 @@ export declare namespace toy {
     /** The class name, for `Object.prototype.toString`. */
     get [globalThis.Symbol.toStringTag](): string
   }
+  /** Read-only handle on a `toy::Pouch`. */
+  export class Pouch {
+    owner(): string
+    label(): string
+    slots(): Array<toy.Slot>
+    len(): number
+    isEmpty(): boolean
+    /** The carats of every gem held. */
+    carats(): number
+    /**
+     * Drops this instance's value now, not at garbage collection: every later
+     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
+     * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
   /**
    * A tree of layers and dots, shared behind an `Arc`: its nodes are only
    * ever borrowed from it, the shape a binding projects.
@@ -714,6 +768,11 @@ export declare namespace toy {
     frames(): Array<toy.Frame>
     /** The same frames, behind an `Arc` of their own. */
     album(): toy.Album
+    /**
+     * Ana's pouch, behind an `Arc`: a read-only handle whose members are
+     * its own and its `Bag<Gem>`'s, through `Deref`.
+     */
+    pouch(): toy.Pouch
     /**
      * Drops this instance's reference now, not at garbage collection: every
      * later call throws `Disposed`. The value lives on while another instance
@@ -1009,6 +1068,10 @@ export declare namespace toy {
     tags?: Array<toy.Tag>
     minLen?: number
   }
+  /** Plain view of a `Gem`. */
+  export interface Gem {
+    carats: number
+  }
   /** A newtype over `f32` whose `get` is a `const fn`: `toy.HALF`, its `f32`. */
   export const HALF: number
   /** Any variant of `Ink`. */
@@ -1139,6 +1202,20 @@ export declare namespace toy {
     BadNumber = 'BadNumber',
     Missing = 'Missing',
   }
+  /** Any variant of `Piece`. */
+  export type Piece = toy.PiecePebble | toy.PieceHeld
+  /** `Piece::Held`. */
+  export interface PieceHeld {
+    /** Discriminant. Narrow on this. */
+    type: 'held'
+    value: toy.Gem
+  }
+  /** `Piece::Pebble`. */
+  export interface PiecePebble {
+    /** Discriminant. Narrow on this. */
+    type: 'pebble'
+    value: number
+  }
   /** Plain view of a `Point`. */
   export interface Point {
     x: number
@@ -1223,6 +1300,11 @@ export declare namespace toy {
   export function share(t: toy.Tally): toy.Tally
   /** Whether two handles still share one value. */
   export function shared(a: toy.Tally, b: toy.Tally): boolean
+  /** Plain view of a `Slot`. */
+  export interface Slot {
+    piece: toy.Piece
+    weight: number
+  }
   /**
    * Mixes `rounds` times: a call slow enough to keep a worker thread busy
    * while another waits behind it.

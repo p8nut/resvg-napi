@@ -9,7 +9,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub mod alt;
+mod bag;
 mod limits;
+
+/// Generic types, read through one instantiation each by a binding.
+pub use bag::{Bag, Gem, Piece, Pouch, Slot};
 
 /// A constant of a private module, re-exported: `toy::MAX_LAYERS` to a
 /// caller, `toy.MAX_LAYERS` in JS. `limits::HIDDEN` is not exported.
@@ -840,6 +844,7 @@ pub struct Scene {
     contents: Vec<Content>,
     frames: Vec<Frame>,
     album: Arc<Album>,
+    pouch: Arc<Pouch>,
 }
 
 impl Scene {
@@ -908,6 +913,7 @@ impl Scene {
             album: Arc::new(Album {
                 frames: vec![frame],
             }),
+            pouch: Arc::new(Pouch::demo("ana")),
         })
     }
 
@@ -944,6 +950,12 @@ impl Scene {
     /// The same frames, behind an `Arc` of their own.
     pub fn album(&self) -> &Arc<Album> {
         &self.album
+    }
+
+    /// Ana's pouch, behind an `Arc`: a read-only handle whose members are
+    /// its own and its `Bag<Gem>`'s, through `Deref`.
+    pub fn pouch(&self) -> &Arc<Pouch> {
+        &self.pouch
     }
 }
 

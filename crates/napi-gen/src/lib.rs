@@ -6,6 +6,8 @@
 //!
 //!   sources  finding and parsing upstream (env override -> workspace
 //!            member -> cargo registry)
+//!   generic  generic types read as the one instantiation the config
+//!            names, as they are parsed
 //!   shape    what a type is built of, read once from `syn`
 //!   vocab    what a Rust type means on the JS side -- newtypes, aliases,
 //!            `Deref` chains, payload enums, naming
@@ -49,6 +51,7 @@ pub mod class;
 pub mod dispose;
 pub mod emit;
 pub mod generate;
+pub mod generic;
 pub mod option;
 pub mod project;
 pub mod shape;
@@ -181,6 +184,33 @@ pub struct Config {
     /// Each entry must name a member of a listed class or function that has
     /// a JS form, and a twin of it must be possible, or the build fails.
     pub asynchronous: &'static [(&'static str, &'static str)],
+    /// Generic types read as one instantiation each (see [`Instantiate`]
+    /// and [`generic`]): every other phase knows no type parameter, so a
+    /// generic type not listed is left out. Each entry must name a generic
+    /// struct or enum of a parsed crate, or the build fails.
+    pub instantiate: &'static [Instantiate],
+}
+
+/// "Read the generic struct or enum `ty` as `ty<..>`, each type parameter
+/// the type `params` gives it": `Instantiate { ty: "Bag", params: &[("T",
+/// "toy::Gem")] }` reads `Bag<T>` as a `Bag` holding `Gem`s. Its fields,
+/// variants and methods (of `impl<T> Bag<T>` and of `impl Bag<Gem>`) map
+/// as a plain type's would, and so does a `Deref` to `Bag<Gem>`; JS names
+/// it `Bag`, no argument in the name. The generated code names it
+/// `toy::Bag::<toy::Gem>`.
+///
+/// One instantiation per type: an `impl` for another (`impl Bag<u8>`) and a
+/// member naming another (`-> Bag<U>`) are left out. Every type parameter
+/// must be listed. The bounds on a parameter are not checked here: the
+/// generated code does not compile when the type does not meet them.
+pub struct Instantiate {
+    /// The type, by name (`Bag`). Every generic definition of that name in
+    /// the parsed crates is instantiated: a non-generic one is left alone.
+    pub ty: &'static str,
+    /// Each type parameter, by name, and its type as the generated code
+    /// spells it (`toy::Gem`). The sources name it by its last segment
+    /// (`Gem`): what the registries key a type by.
+    pub params: &'static [(&'static str, &'static str)],
 }
 
 /// One crate the binding reads ([`Config::crates`]).
@@ -345,6 +375,7 @@ impl Config {
         views: &[],
         projections: &[],
         asynchronous: &[],
+        instantiate: &[],
     };
 
     /// The namespace [`Config::crates`] gives the source reached by `root`:

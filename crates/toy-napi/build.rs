@@ -4,7 +4,9 @@
 //! `toy` is in `GEN`, the small template below and src/hand.rs; the assertions
 //! read the codegen's report.
 
-use napi_gen::{Config, Converter, Crate, HandWritten, Iterated, Provider, Role, View};
+use napi_gen::{
+    Config, Converter, Crate, HandWritten, Instantiate, Iterated, Provider, Role, View,
+};
 use quote::quote;
 
 /// Every field set, each for a toy item that needs it. No `..Config::EMPTY`:
@@ -125,6 +127,7 @@ const GEN: Config = Config {
         ("toy", "Upper"),
         ("toy", "Words"),
         ("toy", "Dictionary"),
+        ("toy", "Bag"),
     ],
     functions: &[
         ("toy", "report"),
@@ -172,6 +175,24 @@ const GEN: Config = Config {
     // A `Scene`'s nodes are borrowed from it: `Layer` and `Dot` become
     // classes holding a projection, and `Item` a union of the two.
     projections: &[("toy", "Item"), ("toy", "Layer"), ("toy", "Dot")],
+    // `Bag`, `Slot` and `Piece` are generic over what a held piece is: read
+    // as holding `Gem`s. `Pouch` derefs to a `Bag<Gem>`, so `scene.pouch()`
+    // has the bag's members; `Slot` is a data type, `Piece` a union, and
+    // the class `toy.Bag` is built as `toy::Bag::<toy::Gem>::new`.
+    instantiate: &[
+        Instantiate {
+            ty: "Bag",
+            params: &[("T", "toy::Gem")],
+        },
+        Instantiate {
+            ty: "Slot",
+            params: &[("T", "toy::Gem")],
+        },
+        Instantiate {
+            ty: "Piece",
+            params: &[("T", "toy::Gem")],
+        },
+    ],
 };
 
 fn main() {
@@ -230,14 +251,14 @@ fn main() {
         ["toy index bound for `*_index` derived from STYLES: 2"],
         "STYLES has three entries"
     );
-    // The classes a borrowing member hands out a copy of: `Canvas` (owned),
-    // `Tally` and `dep.Grid`; `Layer` and `Dot` (projected) are borrowed
+    // The classes a borrowing member hands out a copy of: `Bag` and `Canvas`
+    // (owned), `Tally` and `dep.Grid`; `Layer` and `Dot` (projected) are borrowed
     // instead, when reached from a projection: the `layer` of a `Frame`, a
     // `Content` holding a `Layer`.
     assert_eq!(
         lines("classes a borrowing member"),
         [
-            "classes a borrowing member copies: Canvas, Grid, Tally",
+            "classes a borrowing member copies: Bag, Canvas, Grid, Tally",
             "classes a borrowing member borrows from a projection, copies otherwise: Dot, Layer",
         ],
         "the Clone classes not held by value, and those held as a projection"
@@ -248,10 +269,11 @@ fn main() {
     // unable to fit a JS number. `Dot` is walked as data and left to its
     // projection class; `Layer`, a node type, is not walked at all.
     // `Entry` is a read-only class too (its `key` is a class), and
-    // `Tally::push_entry` takes one by value: its `EntryObject`.
+    // `Tally::push_entry` takes one by value: its `EntryObject`. `Slot`,
+    // generic, maps as its instantiation, and `Gem` is what it holds.
     assert_eq!(
         lines("data types emitted"),
-        ["data types emitted: Dot, Entry, Frame, Point"],
+        ["data types emitted: Dot, Entry, Frame, Gem, Point, Slot"],
         "the data types"
     );
     assert_eq!(
@@ -282,12 +304,15 @@ fn main() {
     // a class and a read-only class), `Origin` (shared bytes, a path, and a
     // tuple under its variant's own `#[cfg(unix)]`), `Label`, the error
     // `PaintError`, and `Ink`, carrying an `Arc<Stamp>` as the handle class
-    // `Stamp`, which nothing else returns. `Weighted::Held(Canvas, u32)` is a
+    // `Stamp`, which nothing else returns. `Piece`, generic, as its
+    // instantiation: a pebble or a `Gem`. `Weighted::Held(Canvas, u32)` is a
     // class beside a number, an object field napi requires `Clone` of:
     // refused, rather than a union that does not compile.
     assert_eq!(
         lines("payload enums emitted"),
-        ["payload enums emitted as unions: Content, Ink, Label, Origin, PaintError, Shade, Step"],
+        [
+            "payload enums emitted as unions: Content, Ink, Label, Origin, PaintError, Piece, Shade, Step"
+        ],
         "the unions"
     );
     // Only a real gap is reported. `Item` (a union of projections),
@@ -346,6 +371,8 @@ fn main() {
     // - `dep.Grid::cells`: a slice of a value class is not followed (an
     //   array of instances), and `stamp` takes a `Token`, `Copy` but with
     //   nothing to call, so no class.
+    // - `Bag` (generic, as its instantiation): `push` takes a `Piece`, a
+    //   union with no input form, and `map` a closure over a `Gem`.
     // `Vec2::from_array` and `to_array` are left out but not listed: they
     // convert plain data to a type nothing maps, and `fromObject` and
     // `toObject` already carry it. `Vec2::sum` and `shift_all` take a slice
@@ -379,6 +406,7 @@ fn main() {
             "toy::Upper is a class: Shared",
             "toy::Words is a class: Shared",
             "toy::Dictionary is a class: Shared",
+            "toy::Bag is a class: Owned",
             "toy_dep::Area is a class: Value",
             "toy_dep::Cell is a class: Value",
             "toy_dep::Mark is a class: Value, plain data",
@@ -392,6 +420,8 @@ fn main() {
             "toy::Canvas member not in the class: last_row (returns CanvasView<'_>)",
             "toy_dep::Grid member not in the class: cells (returns &[Cell])",
             "toy_dep::Grid member not in the class: stamp (arg: Token)",
+            "toy::Bag member not in the class: push (arg: Piece)",
+            "toy::Bag member not in the class: map (arg: implFnMut(Gem)->U)",
         ],
         "the classes, and what each leaves out"
     );
@@ -407,6 +437,20 @@ fn main() {
             .is_some_and(|l| l.contains("Album"))
             && lines("toy::Album").is_empty(),
         "Album maps: frames and cover"
+    );
+    // `Pouch`, reached as an `Arc` (`Scene::pouch`): its own `owner`, and
+    // through its `Deref` to `Bag<Gem>` the bag's readers, of `impl<T>
+    // Bag<T>` and of `impl Bag<Gem>` (`carats`). Not `impl Bag<u8>`'s
+    // `bytes`, another instantiation's: not even reported.
+    assert_eq!(
+        lines("toy::Pouch"),
+        [
+            "toy::Pouch method not in the namespaced class: demo (no receiver)",
+            "toy::Pouch method not in the namespaced class: new (no receiver)",
+            "toy::Pouch method not in the namespaced class: push (arg: Piece)",
+            "toy::Pouch method not in the namespaced class: map (consumes self)",
+        ],
+        "Pouch maps its own readers and its bag's"
     );
     // The constants the crate exports, in the namespace of the module that
     // exports them: `MAX_LAYERS` re-exported from a private module, `NAME`
@@ -499,6 +543,7 @@ fn every_field_set() {
         ("views", GEN.views.is_empty()),
         ("projections", GEN.projections.is_empty()),
         ("asynchronous", GEN.asynchronous.is_empty()),
+        ("instantiate", GEN.instantiate.is_empty()),
     ]
     .into_iter()
     .filter_map(|(name, empty)| empty.then_some(name))

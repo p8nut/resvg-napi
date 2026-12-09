@@ -250,4 +250,6 @@ pub const GEN: Config = Config {
         ("usvg::fontdb", "Database::load_system_fonts"),
         ("usvg::fontdb", "Database::load_fonts_dir"),
     ],
+    // No generic type upstream needs an instantiation yet.
+    instantiate: &[],
 };

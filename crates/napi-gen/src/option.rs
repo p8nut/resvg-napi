@@ -511,6 +511,7 @@ fn map_field(
             | Some(Js::ObjectList(_))
             | Some(Js::Value(_))
             | Some(Js::Owned(_))
+            | Some(Js::OptOwned(_))
             | Some(Js::ValueList(_))
             | Some(Js::OptObject(_))
             | Some(Js::OptValue(_))

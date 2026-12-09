@@ -57,6 +57,9 @@ export declare namespace toy {
   export interface Dot {
     [Symbol.dispose](): void
   }
+  export interface Effect {
+    [Symbol.dispose](): void
+  }
   export interface Entry {
     [Symbol.dispose](): void
   }
@@ -320,6 +323,71 @@ export declare namespace dep {
   /** A `Mark`'s public fields, as a plain object. */
   export interface MarkObject {
     on: boolean
+  }
+}
+
+export declare namespace fx {
+  /** Any variant of `Act`. */
+  export type Act = fx.ActPlain | fx.ActTint | fx.ActTone | fx.ActHold
+  /** `Act::Hold`. */
+  export interface ActHold {
+    /** Discriminant. Narrow on this. */
+    type: 'hold'
+    value: toy.Gem
+  }
+  /** The payload-free variants of `Act`. */
+  export interface ActPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'blank'
+  }
+  /** `Act::Tint`. */
+  export interface ActTint {
+    /** Discriminant. Narrow on this. */
+    type: 'tint'
+    value: fx.Color
+  }
+  /** `Act::Tone`. */
+  export interface ActTone {
+    /** Discriminant. Narrow on this. */
+    type: 'tone'
+    value: fx.Tone
+  }
+  /** Plain view of a `fx::Color`. */
+  export interface Color {
+    r: number
+    g: number
+    b: number
+  }
+  /** Any variant of `Input`. */
+  export type Input = fx.InputPlain | fx.InputResult
+  /** The payload-free variants of `Input`. */
+  export interface InputPlain {
+    /** Discriminant. Narrow on this. */
+    type: 'source'
+  }
+  /** `Input::Result`. */
+  export interface InputResult {
+    /** Discriminant. Narrow on this. */
+    type: 'result'
+    value: number
+  }
+  /** Plain view of a `Link`. */
+  export interface Link {
+    act: fx.Act
+    inputs: Array<fx.Input>
+  }
+  /** Any variant of `Tone`. */
+  export type Tone = fx.TonePlain | fx.ToneWeights
+  /** The payload-free variants of `Tone`. */
+  export interface TonePlain {
+    /** Discriminant. Narrow on this. */
+    type: 'gray'
+  }
+  /** `Tone::Weights`. */
+  export interface ToneWeights {
+    /** Discriminant. Narrow on this. */
+    type: 'weights'
+    value: Array<number>
   }
 }
 
@@ -597,6 +665,24 @@ export declare namespace toy {
     /** The class name, for `Object.prototype.toString`. */
     get [globalThis.Symbol.toStringTag](): string
   }
+  /** Read-only handle on a `toy::Effect`. */
+  export class Effect {
+    name(): string
+    links(): Array<fx.Link>
+    /** How many links. */
+    len(): number
+    isEmpty(): boolean
+    /**
+     * Drops this instance's value now, not at garbage collection: every later
+     * call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has
+     * the symbol, for `using`. Harmless twice.
+     */
+    dispose(): void
+    /** Whether `dispose()` has been called. */
+    get disposed(): boolean
+    /** The class name, for `Object.prototype.toString`. */
+    get [globalThis.Symbol.toStringTag](): string
+  }
   /** Read-only view of an `Entry`. */
   export class Entry {
     get key(): toy.Key
@@ -774,6 +860,17 @@ export declare namespace toy {
      */
     pouch(): toy.Pouch
     /**
+     * The glow effect, behind an `Arc`: a read-only handle whose members
+     * are its own and its chain's, a type of another crate, through
+     * `Deref`.
+     */
+    effect(): toy.Effect
+    /**
+     * The ledger at `index`, if there is one: a borrow of a class
+     * (`Tally`), which a binding hands out copied.
+     */
+    ledger(index: number): toy.Tally | null
+    /**
      * Drops this instance's reference now, not at garbage collection: every
      * later call throws `Disposed`. The value lives on while another instance
      * holds it.
@@ -942,6 +1039,8 @@ export declare namespace toy {
      * array as the call left it, and the one passed is unchanged.
      */
     shiftAll(all: Array<toy.Vec2Object>): Array<toy.Vec2Object>
+    /** To another representation of the same data, which nothing maps. */
+    toArray(): Array<number>
     /** Parses a `Vec2`, as Rust's `FromStr` does. Throws when it does not parse. */
     static fromStr(s: string): toy.Vec2
     /** The `Vec2` as Rust's `Display` writes it. */

@@ -1403,6 +1403,18 @@ impl<'a> Classes<'a> {
             let conv = match (r, self.classes[c].holding) {
                 (None, _) => self.wrapped(c, &v),
                 (Some(false), Holding::Value) => self.wrapped(c, &quote!(*#v)),
+                // A borrow of a class whose value is `Clone`, out of a
+                // receiver it is not projected from: a copy of it (`Classes::
+                // by_clone`), as a getter hands one out.
+                (Some(false), Holding::Shared | Holding::SharedCow)
+                    if derives(
+                        self.sources[self.classes[c].source].files,
+                        &self.classes[c].name,
+                        "Clone",
+                    ) =>
+                {
+                    self.wrapped(c, &quote!((#v).clone()))
+                }
                 _ => return Err(Reason::Returns),
             };
             return Ok(Ret {

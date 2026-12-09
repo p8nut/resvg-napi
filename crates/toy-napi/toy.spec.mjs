@@ -46,7 +46,7 @@ test('util.inspect prints the cheap methods under the class name', () => {
 test('the namespace mirrors the crate: Rust names, a prefix JS never sees', () => {
   const ns = toy.toy;
   assert.deepEqual(Object.keys(ns).sort(), [
-    'Album', 'Bag', 'Canvas', 'Color', 'Counter', 'Dictionary', 'Direction', 'Dot', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
+    'Album', 'Bag', 'Canvas', 'Color', 'Counter', 'Dictionary', 'Direction', 'Dot', 'Effect', 'Entry', 'Frame', 'HALF', 'Key', 'Layer', 'MAX_LAYERS', 'MinLen', 'NAME',
     'OriginInline', 'OriginPinned', 'PaintErrorCode', 'ParseErrorCode', 'Pouch', 'SCALE', 'STRICT', 'Scene', 'Stamp', 'Tally', 'Upper', 'Vec2', 'Words', 'boom', 'boomAsync', 'copies', 'count', 'countAsync', 'paint',
     'paintAsync',
     'report', 'respell', 'respellAsync', 'share', 'shared',
@@ -335,7 +335,8 @@ test('a slice of plain data is an array of its objects; a &mut one is returned',
   assert.throws(() => Vec2.sum([{ x: 1 }]), /y/);
   // A conversion to a type nothing maps has no JS form.
   assert.equal(Vec2.fromArray, undefined);
-  assert.equal(new Vec2(0, 0).toArray, undefined);
+  // A fixed-size array of numbers reads as their list.
+  assert.deepEqual(new Vec2(1, 2).toArray(), [1, 2]);
 });
 
 test('plain data: field accessors, and fromObject/toObject in a pair', () => {
@@ -897,6 +898,36 @@ test('a generic type maps as its instantiation, and through a Deref to it', () =
   assert.deepEqual(bag.slots(), []);
   assert.equal(bag.carats(), 0);
   assert.equal(bag.bytes, undefined);
+});
+
+test('a re-exported crate: its clashing names keyed by module, its types through a Deref', () => {
+  const scene = toy.toy.Scene.demo();
+  const effect = scene.effect();
+  assert.ok(effect instanceof toy.toy.Effect);
+  assert.equal(effect.name(), 'glow');
+  // `Effect` derefs to a `fx::Chain<Gem>`: the chain's members, read from
+  // `toy_fx`'s sources.
+  assert.equal(effect.len(), 4);
+  assert.equal(effect.isEmpty(), false);
+  assert.deepEqual(effect.links(), [
+    // `fx::Color`, not the toy's `Color`: keyed by the module.
+    { act: { type: 'tint', value: { r: 1, g: 0.5, b: 0 } }, inputs: [{ type: 'source' }] },
+    // A union carried by a union's variant, an array of numbers, and a
+    // `usize` payload.
+    {
+      act: { type: 'tone', value: { type: 'weights', value: [0.25, 0.5, 0.75, 1] } },
+      inputs: [{ type: 'result', value: 0 }, { type: 'source' }],
+    },
+    { act: { type: 'hold', value: { carats: 5 } }, inputs: [] },
+    { act: { type: 'blank' }, inputs: [] },
+  ]);
+  // The toy's own `Color` is untouched: still its class.
+  assert.equal(typeof toy.toy.Color, 'function');
+  // A borrow of a `Clone` class out of the scene: a copy of it, or null.
+  const ledger = scene.ledger(0);
+  assert.ok(ledger instanceof toy.toy.Tally);
+  assert.equal(ledger.joined(), 'kept');
+  assert.equal(scene.ledger(1), null);
 });
 
 // `f64` and `&[f64]` cross as they are (an `f32` would read `0.1` as

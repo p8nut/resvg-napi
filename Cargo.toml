@@ -26,7 +26,7 @@ napi-derive = { workspace = true }
 # (linebender/resvg#1138, fix proposed in #1139 with a fixed 1 GiB cap). SVGZ
 # input is refused; callers inflate it themselves, Node's zlib has
 # `maxOutputLength`. Re-check when a resvg release carries a configurable cap.
-resvg = { version = "0.50.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 # resvg's own CSS colour parser, same version it uses internally.
 svgtypes = "0.16.2"
 # usvg/resvg report recoverable problems through `log`; nothing consumes it by
@@ -44,7 +44,7 @@ napi-support = { path = "crates/napi-support" }
 # `default-features = false` here too, this line turned resvg's defaults --
 # `svgz` included -- back on for every native target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-resvg = { version = "0.50.0", default-features = false, features = ["memmap-fonts"] }
+resvg = { version = "0.51.0", default-features = false, features = ["memmap-fonts"] }
 
 [build-dependencies]
 napi-build = { workspace = true }
@@ -61,7 +61,7 @@ strip = "symbols"
 [workspace]
 # toy and toy-napi: a tiny crate and its generated binding, built and tested in
 # CI to prove napi-gen needs nothing of resvg. Never published.
-members = ["crates/napi-support", "crates/napi-gen", "crates/toy", "crates/toy-dep", "crates/toy-napi"]
+members = ["crates/napi-support", "crates/napi-gen", "crates/toy", "crates/toy-dep", "crates/toy-fx", "crates/toy-napi"]
 
 # Shared by the root binding, napi-support and toy-napi; each member adds its
 # own napi features.

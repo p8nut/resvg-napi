@@ -81,6 +81,10 @@ struct Discovered {
     /// Where the generated code reaches its instantiated generic types
     /// (`Config::instantiate`).
     spelled: Vec<Spelled>,
+    /// The types keyed by the module the primary re-exports this crate as
+    /// (`dep::Color`), their bare name being another crate's
+    /// ([`crate::qualify`]): a bare-name lookup does not find them here.
+    qualified: BTreeSet<String>,
 }
 
 /// One [`Role::Classes`] crate: its packages read as one source.
@@ -127,6 +131,10 @@ struct Discovery {
     /// `Image`'s methods; a qualified key resolves against its own module
     /// instead.
     by_module: BTreeMap<String, Vec<syn::File>>,
+    /// The modules of `by_module` that are another discovered crate the
+    /// primary re-exports, by the index of its source: their types go in
+    /// that crate's namespace.
+    crate_modules: BTreeMap<String, usize>,
     /// The names defined more than once across the sources, keyed by module.
     dups: BTreeSet<String>,
 }
@@ -149,20 +157,29 @@ impl Discovery {
     fn defines(&self, t: &str) -> Option<&Discovered> {
         self.sources
             .iter()
+            .filter(|s| !s.qualified.contains(t))
             .find(|s| struct_fields_opt(&s.files, bare(t)).is_some())
+    }
+
+    /// The source a module-qualified key's code goes in: the crate the
+    /// module re-exports, if it is one (`dep::Color`), else none.
+    fn crate_module(&self, t: &str) -> Option<&Discovered> {
+        let (m, _) = t.rsplit_once("::")?;
+        self.crate_modules.get(m).map(|&i| &self.sources[i])
     }
 
     /// Whether a source other than `root` defines `name`: a class keeps its
     /// upstream name only when none does, whichever source is probed first.
     /// A module with a namespace of its own is such a source too.
     fn defined_elsewhere(&self, name: &str, root: &str) -> bool {
-        self.sources
+        self.sources.iter().any(|s| {
+            s.root_str != root
+                && !s.qualified.contains(name)
+                && struct_fields_opt(&s.files, name).is_some()
+        }) || self
+            .scopes()
             .iter()
-            .any(|s| s.root_str != root && struct_fields_opt(&s.files, name).is_some())
-            || self
-                .scopes()
-                .iter()
-                .any(|s| s.module && s.root != root && struct_fields_opt(&s.files, name).is_some())
+            .any(|s| s.module && s.root != root && struct_fields_opt(&s.files, name).is_some())
     }
 }
 
@@ -301,7 +318,7 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
     // over many modules. Read through each crate's own module tree: which
     // types are public, and at which path, is what its `mod`s and `pub use`s
     // say.
-    let sources: Vec<Discovered> = config
+    let mut sources: Vec<Discovered> = config
         .crates_of(Role::Discover)
         .enumerate()
         .map(|(i, c)| {
@@ -384,9 +401,11 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
                     .expect("a Config::crates root that is a path"),
                 root_str: c.root,
                 spelled,
+                qualified: BTreeSet::new(),
             }
         })
         .collect();
+    let crate_modules = qualify_reexported(config, &mut sources, log);
     let primary = sources
         .first()
         .expect("Config::crates: at least one discovered crate");
@@ -394,6 +413,9 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
     for (path, file) in &primary.parsed {
         let m = primary.tree.file_ns.get(path).cloned().unwrap_or_default();
         by_module.entry(m).or_default().push(file.clone());
+    }
+    for (m, &i) in &crate_modules {
+        by_module.insert(m.clone(), sources[i].files.clone());
     }
 
     // Enums count as well as structs, and they count together: `payload_enums`
@@ -428,8 +450,72 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
     Discovery {
         sources,
         by_module,
+        crate_modules,
         dups,
     }
+}
+
+/// The discovered crates the primary re-exports as a module (root `a::m`),
+/// read as that module where a type's name is another crate's too
+/// ([`crate::qualify`]): their clashing types are keyed `m::Name`. Returns
+/// each such module with the index of its source.
+fn qualify_reexported(
+    config: &Config,
+    sources: &mut [Discovered],
+    log: &mut Log,
+) -> BTreeMap<String, usize> {
+    let mut out = BTreeMap::new();
+    let Some(primary) = sources.first().map(|s| s.root_str) else {
+        return out;
+    };
+    for i in 1..sources.len() {
+        let Some(m) = sources[i]
+            .root_str
+            .strip_prefix(primary)
+            .and_then(|r| r.strip_prefix("::"))
+        else {
+            continue;
+        };
+        // What the other crates define: the other discovered ones' types,
+        // and the listed classes of any other crate.
+        let mut others: BTreeSet<String> = sources
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .flat_map(|(_, s)| s.files.iter().flat_map(|f| &f.items))
+            .filter_map(item_ident)
+            .map(ToString::to_string)
+            .collect();
+        others.extend(
+            config
+                .classes
+                .iter()
+                .filter(|(r, _)| *r != sources[i].root_str)
+                .map(|(_, n)| n.to_string()),
+        );
+        let s = &mut sources[i];
+        let names = crate::qualify::clashes(&s.files, &others);
+        if names.is_empty() {
+            continue;
+        }
+        say!(
+            log,
+            "{} types keyed as `{m}::*`, their names being another crate's: {}",
+            s.root_str,
+            names.iter().cloned().collect::<Vec<_>>().join(", ")
+        );
+        crate::qualify::qualify(&mut s.files, m, &names);
+        for (_, f) in &mut s.parsed {
+            crate::qualify::qualify(std::slice::from_mut(f), m, &names);
+        }
+        for scope in &mut s.scopes {
+            crate::qualify::qualify(&mut scope.files, m, &names);
+            crate::qualify::qualify(&mut scope.lib, m, &names);
+        }
+        s.qualified = names;
+        out.insert(m.to_string(), i);
+    }
+    out
 }
 
 /// Where the generated code reaches each generic type [`instantiate`]
@@ -672,7 +758,13 @@ fn vocabulary(
                 .flat_map(|(_, p)| p.variants)
                 .flat_map(|(_, payload)| payload.carried().into_iter().filter_map(key).collect::<Vec<_>>())
                 .filter(|t| !crate::used::contains("Config::node_types", config.node_types, bare(t)))
-                .filter(|t| struct_fields_opt(primary_files, bare(t)).is_some()),
+                // A struct of the module's own sources: a re-exported
+                // crate read as a module (`crate::qualify`) carries its own.
+                .filter(|t| {
+                    std::iter::once(primary_files)
+                        .chain(found.crate_modules.values().map(|&i| &sources[i].files))
+                        .any(|files| struct_fields_opt(files, bare(t)).is_some())
+                }),
         )
         // Plus the projected structs (`Config::projections`): a node payload
         // is not a collection, so nothing else nominates one, and what it
@@ -755,8 +847,10 @@ fn vocabulary(
     // Rescanned per module so an ambiguous payload gets its module: the pass
     // above keyed everything bare, which is right for the crates that have no
     // duplicate and wrong for the one that does.
+    // A re-exported crate read as a module was keyed by its own root above,
+    // and names its clashing types qualified already (`crate::qualify`).
     for (m, files) in by_module {
-        if m.is_empty() {
+        if m.is_empty() || found.crate_modules.contains_key(m) {
             continue;
         }
         vocab
@@ -1258,7 +1352,12 @@ fn handle_classes(
         if listed {
             continue;
         }
-        let (code, skipped, reached) = wrapper_class(&src.files, key, vocab, modules, &src.root);
+        // A Deref target another crate defines (`dep::Bag`, a re-exported
+        // crate read as a module) is read from that crate's sources.
+        let (code, skipped, reached) =
+            wrapper_class(&src.files, key, vocab, modules, &src.root, &|t: &str| {
+                found.crate_module(t).map(|s| s.files.as_slice())
+            });
         for s in skipped {
             say!(
                 log,
@@ -1388,11 +1487,15 @@ fn emit_data_types(
 ) {
     for (t, code) in &data.parts {
         let root = data.root[t].to_string().replace(' ', "");
-        let src = found
-            .sources
-            .iter()
-            .find(|s| s.root_str == root)
-            .expect("a data type's root is a source's");
+        // A type keyed by the module a re-exported crate is (`dep::Color`)
+        // goes in that crate's namespace.
+        let src = found.crate_module(t).unwrap_or_else(|| {
+            found
+                .sources
+                .iter()
+                .find(|s| s.root_str == root)
+                .expect("a data type's root is a source's")
+        });
         // A type `Config::projections` lists is `crate::project`'s class.
         if config
             .projections

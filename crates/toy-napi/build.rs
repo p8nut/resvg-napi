@@ -26,6 +26,15 @@ const GEN: Config = Config {
             modules: &[("alt", "alt")],
             ..Crate::EMPTY
         },
+        // `toy_fx`, re-exported as `toy::fx` and discovered: its `Color`
+        // and `Grid` are keyed `fx::Color` and `fx::Grid`, the toy's
+        // `Color` and `toy_dep`'s `Grid` having those names.
+        Crate {
+            pkgs: &["toy-fx"],
+            root: "toy::fx",
+            ns: "fx",
+            ..Crate::EMPTY
+        },
         Crate {
             pkgs: &["toy-dep"],
             root: "toy_dep",
@@ -192,6 +201,21 @@ const GEN: Config = Config {
             ty: "Piece",
             params: &[("T", "toy::Gem")],
         },
+        // `fx::Chain`, `fx::Link` and `fx::Act` hold gems too: `Effect`
+        // derefs to a `fx::Chain<Gem>`, so `scene.effect()` has the chain's
+        // members, read from the other crate.
+        Instantiate {
+            ty: "Chain",
+            params: &[("I", "toy::Gem")],
+        },
+        Instantiate {
+            ty: "Link",
+            params: &[("I", "toy::Gem")],
+        },
+        Instantiate {
+            ty: "Act",
+            params: &[("I", "toy::Gem")],
+        },
     ],
 };
 
@@ -270,11 +294,19 @@ fn main() {
     // projection class; `Layer`, a node type, is not walked at all.
     // `Entry` is a read-only class too (its `key` is a class), and
     // `Tally::push_entry` takes one by value: its `EntryObject`. `Slot`,
-    // generic, maps as its instantiation, and `Gem` is what it holds.
+    // generic, maps as its instantiation, and `Gem` is what it holds. So
+    // does `fx::Link`, reached through the effect's `Deref` into `toy_fx`,
+    // and `fx::Color`, what one of its steps carries, keyed by the module
+    // (`toy::Color` is another).
     assert_eq!(
         lines("data types emitted"),
-        ["data types emitted: Dot, Entry, Frame, Gem, Point, Slot"],
+        ["data types emitted: Dot, Entry, Frame, Gem, Link, Point, Slot, fx::Color"],
         "the data types"
+    );
+    assert_eq!(
+        lines("keyed as"),
+        ["toy::fx types keyed as `fx::*`, their names being another crate's: Color, Grid"],
+        "the re-exported crate's clashing types"
     );
     assert_eq!(
         lines("taken by value"),
@@ -311,7 +343,8 @@ fn main() {
     assert_eq!(
         lines("payload enums emitted"),
         [
-            "payload enums emitted as unions: Content, Ink, Label, Origin, PaintError, Piece, Shade, Step"
+            "payload enums emitted as unions: Act, Content, Ink, Input, Label, Origin, PaintError, Piece, Shade, Step, \
+             Tone"
         ],
         "the unions"
     );

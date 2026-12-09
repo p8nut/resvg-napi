@@ -8860,7 +8860,7 @@ impl FiltraTypesDiffuseLighting {
         Ok({
             let __p = __inner;
             let v = __p.get();
-            FiltraTypesColor::from(&v.lighting_color.clone())
+            FiltraTypesColor::from(&v.lighting_color)
         })
     }
     #[napi(getter)]
@@ -8897,7 +8897,7 @@ impl From<&usvg::filtra_types::DropShadow> for FiltraTypesDropShadow {
             dy: f64::from(v.dy),
             std_dev_x: f64::from(v.std_dev_x),
             std_dev_y: f64::from(v.std_dev_y),
-            color: FiltraTypesColor::from(&v.color.clone()),
+            color: FiltraTypesColor::from(&v.color),
             opacity: f64::from(v.opacity),
         }
     }
@@ -8905,7 +8905,7 @@ impl From<&usvg::filtra_types::DropShadow> for FiltraTypesDropShadow {
 impl From<&usvg::filtra_types::Flood> for FiltraTypesFlood {
     fn from(v: &usvg::filtra_types::Flood) -> Self {
         Self {
-            color: FiltraTypesColor::from(&v.color.clone()),
+            color: FiltraTypesColor::from(&v.color),
             opacity: f64::from(v.opacity),
         }
     }
@@ -9003,7 +9003,7 @@ impl FiltraTypesSpecularLighting {
         Ok({
             let __p = __inner;
             let v = __p.get();
-            FiltraTypesColor::from(&v.lighting_color.clone())
+            FiltraTypesColor::from(&v.lighting_color)
         })
     }
     #[napi(getter)]
@@ -9105,7 +9105,7 @@ impl FiltraTypesNode {
         Ok({
             let __p = __inner;
             let v = __p.get();
-            FiltraTypesSubregion::from(&v.subregion.clone())
+            FiltraTypesSubregion::from(&v.subregion)
         })
     }
     #[napi(getter)]

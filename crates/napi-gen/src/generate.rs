@@ -1079,6 +1079,9 @@ fn data_types(
             continue;
         };
         vocab.objects.insert(t.clone());
+        if derives(source, bare(&t), "Copy") {
+            vocab.copy_objects.insert(t.clone());
+        }
         object_root.insert(t.clone(), root.clone());
         let (members, dropped, reached) = data_members(source, &t, vocab, true);
         // Seeding runs before the emptiness check, and a type that seeded

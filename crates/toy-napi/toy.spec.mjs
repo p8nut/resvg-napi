@@ -918,7 +918,8 @@ test('a re-exported crate: its clashing names keyed by module, its types through
   assert.equal(effect.isEmpty(), false);
   assert.deepEqual(effect.links(), [
     // `fx::Color`, not the toy's `Color`: keyed by the module.
-    // Optional integers, a boolean and a pair, set.
+    // Optional integers, a boolean and a pair, set; and an optional object
+    // of a `Copy` type (`fx::FxRate`), read by value rather than cloned.
     {
       act: { type: 'tint', value: { r: 1, g: 0.5, b: 0 } },
       inputs: [{ type: 'source' }],

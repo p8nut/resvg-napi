@@ -3523,7 +3523,7 @@ impl From<&toy::fx::Link<toy::Gem>> for FxLink {
                 .clone()
                 .as_ref()
                 .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1))),
-            rate: v.rate.clone().map(|x| FxFxRate::from(&x)),
+            rate: v.rate.map(|x| FxFxRate::from(&x)),
         }
     }
 }

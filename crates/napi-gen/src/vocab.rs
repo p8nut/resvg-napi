@@ -603,6 +603,12 @@ pub struct Skip {
 pub enum Reason {
     /// A data member whose type has no JS form.
     Member,
+    /// A data member left out by `Config::not_data` (a conversion such as
+    /// a `to_<other crate>` method), whatever its type.
+    NotData,
+    /// A data member holding a tree node (`Config::node_types`): the node's
+    /// handle class is how JS reaches one, not a data member.
+    NodeType,
     /// A union member some of whose variants are classes: no plain value.
     UnionWithClasses,
     /// An options field the template wires itself.
@@ -624,6 +630,15 @@ pub enum Reason {
     SharedName,
 }
 
+impl Reason {
+    /// Left out by a config list rather than for want of a JS form: such a
+    /// member keeps no type from being an object, and leads discovery
+    /// nowhere.
+    pub fn by_config(self) -> bool {
+        matches!(self, Reason::NotData | Reason::NodeType)
+    }
+}
+
 impl Skip {
     pub fn new(name: &str, ty: Option<&Type>, reason: Reason) -> Skip {
         Skip {
@@ -640,6 +655,8 @@ impl std::fmt::Display for Skip {
         let (n, t) = (&self.name, self.ty.as_ref().map(ty_str).unwrap_or_default());
         match self.reason {
             Reason::Member => write!(f, "{n}: {t}"),
+            Reason::NotData => write!(f, "{n}: {t} (Config::not_data)"),
+            Reason::NodeType => write!(f, "{n}: {t} (a tree node, Config::node_types)"),
             Reason::UnionWithClasses => write!(f, "{n}: {t} (a union with class variants)"),
             Reason::HandWired => write!(f, "{n}: {t} (handled manually by the template)"),
             Reason::Dropped => write!(f, "{n}: {t} (dropped)"),

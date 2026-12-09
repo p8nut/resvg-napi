@@ -1273,7 +1273,10 @@ pub fn data_members(
     // it can be borrowed (a field, an accessor returning a reference).
     let mut push = |name: &str, ty: &Type, access: TokenStream, step: Option<TokenStream>| {
         // `Config::not_data`: conversions such as `Point::to_xy`.
+        // Recorded, not silently dropped: the report lists every member a
+        // read-only class leaves out, these included.
         if crate::used::contains("Config::not_data", vocab.config.not_data, name) {
+            skipped.push(Skip::new(name, Some(ty), Reason::NotData));
             return;
         }
         let js = vocab.classify(ty);
@@ -1287,6 +1290,7 @@ pub fn data_members(
             crate::used::contains("Config::node_types", vocab.config.node_types, bare(&k))
         }) && !matches!(js, Some(Js::Owned(_)))
         {
+            skipped.push(Skip::new(name, Some(ty), Reason::NodeType));
             return;
         }
         let id = format_ident!("{}", name);
@@ -1488,7 +1492,10 @@ pub fn object_struct(
     modules: &BTreeMap<String, String>,
     root: &TokenStream,
 ) -> (TokenStream, Vec<Skip>, BTreeSet<String>) {
-    let (members, skipped, reached) = data_members(files, bare(ty), vocab, false);
+    let (members, mut skipped, reached) = data_members(files, bare(ty), vocab, false);
+    // A member a config list leaves out is left out of the object too: it
+    // keeps the type from being one no more than it did unrecorded.
+    skipped.retain(|s| !s.reason.by_config());
     if members.is_empty() || !skipped.is_empty() {
         return (TokenStream::new(), skipped, reached);
     }
@@ -2999,5 +3006,79 @@ mod tests {
             method.to_string(),
             quote!(impl Canvas { pub fn boom(&self) { ToyBoom() } }).to_string()
         );
+    }
+
+    /// `Pen`: a number that maps, a conversion `Config::not_data` names, a
+    /// tree node, and an opaque handle with no JS form.
+    fn pen(with_handle: bool) -> (Vec<syn::File>, Vocab) {
+        let handle = with_handle.then(|| quote!(pub handle: Handle,));
+        let file: syn::File = syn::parse2(quote! {
+            pub struct Pen {
+                pub width: f64,
+                pub owner: Node,
+                #handle
+            }
+            impl Pen {
+                pub fn to_other(&self) -> Other { todo!() }
+            }
+        })
+        .unwrap();
+        let vocab = Vocab {
+            config: Config {
+                not_data: &["to_other"],
+                node_types: &["Node"],
+                ..Config::default()
+            },
+            ..Vocab::default()
+        };
+        (vec![file], vocab)
+    }
+
+    fn report(skipped: &[Skip]) -> Vec<String> {
+        skipped.iter().map(ToString::to_string).collect()
+    }
+
+    /// A member a config list leaves out is recorded with its reason, so
+    /// the report can list it, rather than dropped without a word.
+    #[test]
+    fn a_config_excluded_member_is_recorded() {
+        let (files, vocab) = pen(true);
+        let (members, skipped, _) = data_members(&files, "Pen", &vocab, true);
+        assert_eq!(members.len(), 1, "only `width` maps");
+        assert_eq!(
+            report(&skipped),
+            [
+                "to_other: Other (Config::not_data)",
+                "owner: Node (a tree node, Config::node_types)",
+                "handle: Handle",
+            ]
+        );
+        assert!(skipped[0].reason.by_config() && skipped[1].reason.by_config());
+        assert!(!skipped[2].reason.by_config());
+    }
+
+    /// Recording them changes no verdict: a type whose only other members
+    /// map is still an object, and the read-only class's own dropped list
+    /// (`member not exposed`) carries them.
+    #[test]
+    fn a_config_excluded_member_keeps_an_object() {
+        let (files, vocab) = pen(false);
+        let (modules, root) = (BTreeMap::new(), quote!(up));
+        let (code, blocking, _) = object_struct(&files, "Pen", &vocab, &modules, &root);
+        assert!(!code.is_empty(), "Pen is still an object");
+        assert!(blocking.is_empty());
+        let (_, dropped, _) = value_class(&files, "Pen", &vocab, &modules, &root);
+        assert_eq!(dropped.len(), 2);
+    }
+
+    /// What keeps a type from being an object is the object probe's list,
+    /// config exclusions aside: what the report names as ruling one out.
+    #[test]
+    fn the_object_probe_names_what_rules_an_object_out() {
+        let (files, vocab) = pen(true);
+        let (modules, root) = (BTreeMap::new(), quote!(up));
+        let (code, blocking, _) = object_struct(&files, "Pen", &vocab, &modules, &root);
+        assert!(code.is_empty());
+        assert_eq!(report(&blocking), ["handle: Handle"]);
     }
 }

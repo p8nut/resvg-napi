@@ -247,8 +247,13 @@ fn main() {
         [
             "Frame: partial mapping, emitted as read-only class Frame",
             "Frame member not exposed: serial: u64",
+            "Frame member that rules out an object (a getter instead): layer: &Layer",
+            "Frame member that rules out an object (a getter instead): \
+             content: &Content (a union with class variants)",
+            "Frame member that rules out an object (a getter instead): \
+             backdrop: Option<Box<Frame>>",
         ],
-        "Frame maps all but serial"
+        "Frame maps all but serial, and says why it is no object"
     );
     // `Point::to_xy` is a conversion (`GEN.not_data`), not a member it lacks.
     assert!(lines("Point member").is_empty(), "Point maps completely");

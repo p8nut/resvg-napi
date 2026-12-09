@@ -638,11 +638,16 @@ pub fn options<T: FromNapiValue>(
     let Some(value) = value else {
         return Ok(None);
     };
+    // A runtime without a global `AbortSignal` (or one that replaced it with
+    // a non-function) has no signal to misplace: skip the check rather than
+    // fail every call, since `instanceof` throws on a non-callable.
     let ctor = env
         .get_global()
-        .and_then(|g| g.get_named_property_unchecked::<Function>("AbortSignal"))
+        .and_then(|g| g.get_named_property_unchecked::<Unknown>("AbortSignal"))
         .map_err(coded)?;
-    if value.instanceof(ctor).map_err(coded)? {
+    let is_signal = ctor.get_type().map_err(coded)? == ValueType::Function
+        && value.instanceof(ctor).map_err(coded)?;
+    if is_signal {
         let message =
             format!("{call}: the signal goes last; pass the options object (or undefined) first");
         env.throw_type_error(&message, Some("InvalidArg"))

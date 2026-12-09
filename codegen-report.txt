@@ -1,19 +1,62 @@
+FaceInfo member that rules out an object (a getter instead): id: ID
+FaceInfo member that rules out an object (a getter instead): source: Source (a union with class variants)
 FaceInfo: partial mapping, emitted as read-only class FaceInfo
+Fill member that rules out an object (a getter instead): paint: &Paint (a union with class variants)
 Fill: partial mapping, emitted as read-only class Fill
+Image member that rules out an object (a getter instead): abs_bounding_box: Rect
+Image member that rules out an object (a getter instead): bounding_box: Rect
+Image member that rules out an object (a getter instead): kind: &ImageKind (a union with class variants)
+Image member that rules out an object (a getter instead): root: &Group
+Image member that rules out an object (a getter instead): size: Size
 Image: partial mapping, emitted as read-only class Image
+Path member that rules out an object (a getter instead): abs_bounding_box: Option<Rect>
+Path member that rules out an object (a getter instead): abs_stroke_bounding_box: Option<Rect>
+Path member that rules out an object (a getter instead): bounding_box: Option<Rect>
+Path member that rules out an object (a getter instead): fill: Option<&Fill>
+Path member that rules out an object (a getter instead): stroke: Option<&Stroke>
+Path member that rules out an object (a getter instead): stroke_bounding_box: Option<Rect>
 Path: partial mapping, emitted as read-only class Path
+PositionedGlyph member that rules out an object (a getter instead): font: ID
 PositionedGlyph: partial mapping, emitted as read-only class PositionedGlyph
+Primitive member that rules out an object (a getter instead): kind: &Kind (a union with class variants)
+Primitive member that rules out an object (a getter instead): rect: NonZeroRect
 Primitive: partial mapping, emitted as read-only class Primitive
+Span member that rules out an object (a getter instead): fill: Option<Fill>
+Span member that rules out an object (a getter instead): line_through: Option<Box<Path>>
+Span member that rules out an object (a getter instead): overline: Option<Box<Path>>
+Span member that rules out an object (a getter instead): positioned_glyphs: Vec<PositionedGlyph>
+Span member that rules out an object (a getter instead): stroke: Option<Stroke>
+Span member that rules out an object (a getter instead): underline: Option<Box<Path>>
 Span: partial mapping, emitted as read-only class Span
+Stroke member not exposed: to_tiny_skia: tiny_skia_path::Stroke (Config::not_data)
+Stroke member that rules out an object (a getter instead): paint: &Paint (a union with class variants)
 Stroke: partial mapping, emitted as read-only class Stroke
+Text member that rules out an object (a getter instead): abs_bounding_box: Rect
+Text member that rules out an object (a getter instead): abs_stroke_bounding_box: Rect
+Text member that rules out an object (a getter instead): bounding_box: Rect
+Text member that rules out an object (a getter instead): chunks: &[TextChunk]
+Text member that rules out an object (a getter instead): flattened: &Group
+Text member that rules out an object (a getter instead): layouted: &[Span]
+Text member that rules out an object (a getter instead): stroke_bounding_box: Rect
 Text: partial mapping, emitted as read-only class Text
+TextChunk member that rules out an object (a getter instead): spans: &[TextSpan]
+TextChunk member that rules out an object (a getter instead): text_flow: TextFlow (a union with class variants)
 TextChunk: partial mapping, emitted as read-only class TextChunk
+TextDecoration member that rules out an object (a getter instead): line_through: Option<&TextDecorationStyle>
+TextDecoration member that rules out an object (a getter instead): overline: Option<&TextDecorationStyle>
+TextDecoration member that rules out an object (a getter instead): underline: Option<&TextDecorationStyle>
 TextDecoration: partial mapping, emitted as read-only class TextDecoration
+TextDecorationStyle member that rules out an object (a getter instead): fill: Option<&Fill>
+TextDecorationStyle member that rules out an object (a getter instead): stroke: Option<&Stroke>
 TextDecorationStyle: partial mapping, emitted as read-only class TextDecorationStyle
+TextSpan member that rules out an object (a getter instead): decoration: &TextDecoration
+TextSpan member that rules out an object (a getter instead): fill: Option<&Fill>
+TextSpan member that rules out an object (a getter instead): stroke: Option<&Stroke>
 TextSpan: partial mapping, emitted as read-only class TextSpan
 classes a borrowing member borrows from a projection, copies otherwise: Group, Image, Path, Text, Tree
 classes a borrowing member copies: Database, Pixmap
 data types emitted: Blend, Color, ColorMatrix, ComponentTransfer, Composite, ConvolveMatrix, ConvolveMatrixData, DiffuseLighting, DisplacementMap, DistantLight, DropShadow, FaceInfo, Fill, Flood, Font, FontVariation, GaussianBlur, Image, Merge, Morphology, Offset, Path, PointLight, PositionedGlyph, Primitive, Span, SpecularLighting, SpotLight, Stop, Stroke, Text, TextChunk, TextDecoration, TextDecorationStyle, TextSpan, Tile, Turbulence, filter::Image
+filter::Image member that rules out an object (a getter instead): root: &Group
 filter::Image: partial mapping, emitted as read-only class FilterImage
 names defined more than once across the sources, keyed by module: Image
 not aliased: fontdb.Source: a type named Source exists already, so its union is spelled out

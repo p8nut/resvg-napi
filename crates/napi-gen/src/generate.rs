@@ -913,7 +913,9 @@ fn data_types(
         let mut seeded = false;
         // A dropped member whose type is itself a public struct is a candidate:
         // that is how `Dot` reaches `Color`.
-        for d in &dropped {
+        // Not one a config list left out: a node or a conversion is not data
+        // to discover.
+        for d in dropped.iter().filter(|d| !d.reason.by_config()) {
             let bare =
                 d.ty.as_ref()
                     .map(|t| ty_str(peel(t)))
@@ -1030,8 +1032,23 @@ fn data_types(
             "{t}: partial mapping, emitted as read-only class {}",
             data_ident(t)
         );
-        for d in dropped {
+        for d in &dropped {
             say!(log, "{t} member not exposed: {d}");
+        }
+        // And why it is a class at all: the members an object field cannot
+        // hold, each exposed as a getter instead. An upstream bump that
+        // makes the last one map turns the class into an object, and the
+        // report diff says which member did it. A member not exposed at all
+        // is said once, above.
+        let (_, blocking, _) = object_struct(source_of(t), t, vocab, modules, &object_root[t]);
+        for d in blocking
+            .iter()
+            .filter(|b| !dropped.iter().any(|d| d.name == b.name))
+        {
+            say!(
+                log,
+                "{t} member that rules out an object (a getter instead): {d}"
+            );
         }
     }
     DataTypes {

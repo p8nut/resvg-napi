@@ -263,7 +263,7 @@ Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright 2021 The Unicode-rs Developers
 Copyright (c) 2019 Manish Goregaokar
 
-### unicode-segmentation 1.13.3
+### unicode-segmentation 1.14.0
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) 2015 The Rust Project Developers
 

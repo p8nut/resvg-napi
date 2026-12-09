@@ -26,10 +26,15 @@ impl Classes<'_> {
     /// Whether `Config::asynchronous` lists `name` (`Type::name` for a member)
     /// of the source at `root`.
     pub fn listed(&self, root: &str, name: &str) -> bool {
-        self.config
+        let hit = self
+            .config
             .asynchronous
             .iter()
-            .any(|(r, n)| *r == root && *n == name)
+            .any(|(r, n)| *r == root && *n == name);
+        if hit {
+            crate::used::mark("Config::asynchronous", &format!("{root}::{name}"));
+        }
+        hit
     }
 
     /// One argument of a twin: its parameter, the statement converting it

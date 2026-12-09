@@ -209,6 +209,10 @@ pub fn generate(config: &Config, head: TokenStream, tail: TokenStream) -> Output
     }
     println!("cargo::rerun-if-env-changed={}", config.log_env);
 
+    // The config as the build script wrote it, before the derived classes
+    // and option objects join its lists: what `crate::used` checks.
+    let written = *config;
+    let run = crate::used::Record::start();
     let locked = locked_versions();
     let found = discover(config, &locked, &mut log);
     let extra_crates = class_crates(config, &locked);
@@ -251,6 +255,9 @@ pub fn generate(config: &Config, head: TokenStream, tail: TokenStream) -> Output
         "data types emitted: {}",
         data.parts.keys().cloned().collect::<Vec<_>>().join(", ")
     );
+    // An entry that matched nothing is upstream moving, or a typo: loud,
+    // before anything is written.
+    crate::used::assert_all_used(&written, &run.finish());
     assemble(
         &config,
         &manifest,
@@ -329,6 +336,9 @@ fn discover(config: &Config, locked: &BTreeMap<String, Vec<String>>, log: &mut L
             })
             .chain(c.modules.iter().map(|(m, _)| {
                 let files = in_ns(&apart, m);
+                if !files.is_empty() {
+                    crate::used::mark("Crate::modules", &format!("{}::{m}", c.root));
+                }
                 Scope {
                     root: format!("{}::{m}", c.root),
                     lib: files.clone(),
@@ -609,7 +619,7 @@ fn vocabulary(
                 .flat_map(|(m, files)| payload_enums(files, m, dups, primary.root_str, config))
                 .flat_map(|(_, p)| p.variants)
                 .flat_map(|(_, payload)| payload.carried().into_iter().filter_map(key).collect::<Vec<_>>())
-                .filter(|t| !config.node_types.contains(&bare(t)))
+                .filter(|t| !crate::used::contains("Config::node_types", config.node_types, bare(t)))
                 .filter(|t| struct_fields_opt(primary_files, bare(t)).is_some()),
         )
         // Plus the projected structs (`Config::projections`): a node payload
@@ -628,7 +638,7 @@ fn vocabulary(
                         matches!(Shape::of(peel(r)), Shape::Arc(a) if key(a).as_deref() == Some(t.as_str()))
                     });
                     !arc_held
-                        && !config.node_types.contains(&t.as_str())
+                        && !crate::used::contains("Config::node_types", config.node_types, t)
                         && sources
                             .iter()
                             .any(|s| struct_fields_opt(&s.files, t).is_some())
@@ -836,7 +846,7 @@ fn data_types(
         .filter(|t| {
             !words.seeds.contains(t)
                 && !vocab.enums.contains(t)
-                && !config.node_types.contains(&t.as_str())
+                && !crate::used::contains("Config::node_types", config.node_types, t)
                 && !config.projections.iter().any(|(_, p)| p == t)
                 && !config.iterated.iter().any(|it| it.ty == t)
                 && !classes.classes.iter().any(|c| c.name == *t)
@@ -1069,13 +1079,9 @@ fn option_objects(
     // `u8::MAX`, and hand upstream an index far past the end of its table --
     // an out-of-bounds panic, inside an `extern "C"` callback if upstream
     // indexes it there, which aborts the process rather than throwing. Loud
-    // here instead.
-    for (suffix, table) in config.index_bounded {
-        assert!(
-            clamped.contains(suffix),
-            "no option field matched the index bound `*{suffix}` ({table}): either upstream \
-             renamed it, in which case the clamp now protects nothing, or it is gone"
-        );
+    // instead: `crate::used` fails the build on a suffix matching nothing.
+    for suffix in clamped {
+        crate::used::mark("Config::index_bounded", suffix);
     }
 }
 
@@ -1283,14 +1289,6 @@ fn listed_classes(
         say!(log, "{root}::{name} is taken by value, as {name}Object");
         surface.put(root, code);
     }
-    // A `Config::non_empty` entry no input form has is upstream moving, or
-    // a typo: loud, like an index bound matching nothing.
-    let unused = classes.unused_non_empty();
-    assert!(
-        unused.is_empty(),
-        "Config::non_empty: no data type taken by value has {}",
-        unused.join(", ")
-    );
     statics
 }
 
@@ -1575,7 +1573,7 @@ fn derived_option_objects(classes: &Classes, scopes: &[&Scope]) -> BTreeSet<Stri
                     continue;
                 };
                 let option = !classes.classes.iter().any(|c| c.name == name)
-                    && !config.node_types.contains(&name.as_str())
+                    && !crate::used::contains("Config::node_types", config.node_types, &name)
                     && crate::class::find_struct(&scope.files, &name)
                         .is_some_and(|st| st.generics.type_params().next().is_none())
                     && has_default(&scope.files, &name);

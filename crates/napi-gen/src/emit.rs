@@ -857,6 +857,9 @@ pub fn option_object(
         // lists, or one derived from the listed classes. An entry with no
         // `class` only adds its doc to the derived one.
         let listed = vocab.config.providers.iter().find(|p| p.ty == fty);
+        if let Some(p) = listed {
+            crate::used::mark("Config::providers", p.ty);
+        }
         let provider = match listed {
             Some(p) if !p.class.is_empty() => Some((p.class.to_string(), p.provide)),
             Some(p) => Some(derived_provider(&f.ty, vocab).unwrap_or_else(|| {
@@ -890,6 +893,7 @@ pub fn option_object(
             continue;
         }
         if let Some(c) = vocab.config.converters.iter().find(|c| c.ty == fty) {
+            crate::used::mark("Config::converters", c.ty);
             let js: syn::Type = syn::parse_str(c.js).expect("a Config::converters type");
             let convert = format_ident!("{}", c.convert);
             let (ts, label) = (c.ts, lower_camel(&name));
@@ -1269,7 +1273,7 @@ pub fn data_members(
     // it can be borrowed (a field, an accessor returning a reference).
     let mut push = |name: &str, ty: &Type, access: TokenStream, step: Option<TokenStream>| {
         // `Config::not_data`: conversions such as `Point::to_xy`.
-        if vocab.config.not_data.contains(&name) {
+        if crate::used::contains("Config::not_data", vocab.config.not_data, name) {
             return;
         }
         let js = vocab.classify(ty);
@@ -1279,8 +1283,9 @@ pub fn data_members(
         // names, because the next member to return a `Layer` should need no
         // edit here. A node type a listed class copies (`Js::Owned`) is that class, and
         // reaches nothing behind it.
-        if key(peel(ty)).is_some_and(|k| vocab.config.node_types.contains(&bare(&k)))
-            && !matches!(js, Some(Js::Owned(_)))
+        if key(peel(ty)).is_some_and(|k| {
+            crate::used::contains("Config::node_types", vocab.config.node_types, bare(&k))
+        }) && !matches!(js, Some(Js::Owned(_)))
         {
             return;
         }

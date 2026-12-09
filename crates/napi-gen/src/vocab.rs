@@ -758,6 +758,7 @@ impl Vocab {
         if let Some(k) = &uk
             && let Some(it) = self.config.iterated.iter().find(|i| i.ty == k)
         {
+            crate::used::mark("Config::iterated", it.ty);
             let item: Type = syn::parse_str(it.item).expect("a Config::iterated item type");
             return self
                 .classify(&item)
@@ -864,7 +865,7 @@ pub fn classify(
             "usize" => Js::Count,
             "String" => Js::Str,
             "std::path::PathBuf" | "PathBuf" => Js::Path,
-            k if tag4_types.contains(&k) => Js::Tag4,
+            k if crate::used::contains("Config::tag4_types", tag4_types, k) => Js::Tag4,
             k if known_enums.contains(k) => Js::Enum,
             // Payload enums are classified by name here and given their union
             // further down; `map_enums` only mirrors the unit ones.
@@ -872,7 +873,7 @@ pub fn classify(
             _ => return None,
         });
     }
-    if tag4_types.contains(&ty_str(ty).as_str()) {
+    if crate::used::contains("Config::tag4_types", tag4_types, &ty_str(ty)) {
         return Some(Js::Tag4);
     }
     match shape {

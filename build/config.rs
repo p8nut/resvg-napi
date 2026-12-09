@@ -147,7 +147,7 @@ pub const GEN: Config = Config {
         convert: "indent_from_js",
     }],
     // OpenType tags (`FontVariation::tag`): four ASCII bytes, a string in JS.
-    tag4_types: &["[u8;4]", "&[u8;4]"],
+    tag4_types: &["[u8;4]"],
     // `usvg.Path.data()`. A `tiny_skia_path::Path` cannot be a class:
     // `usvg.Path` has its JS name, and napi keeps one constructor per name.
     // JS gets the segments it iterates instead, `tiny_skia_path::PathSegment`
@@ -173,13 +173,13 @@ pub const GEN: Config = Config {
     // for this crate: `"true"` (always built) or a cfg of ours it is built under.
     // Names are global across the parsed crates (fontdb's `memmap`, usvg's
     // `text`); one listed nowhere fails the build, so a new gate upstream is a
-    // decision here, not a silent miss. Must agree with Cargo.toml,
+    // decision here, not a silent miss, and so does an entry gating nothing
+    // emitted (`std` and `fontconfig` gate only private code). Must agree
+    // with Cargo.toml,
     // which drops resvg's `memmap-fonts` -- fontdb's `memmap` -- on wasm.
     features: &[
-        ("std", "true"),
         ("text", "true"),
         ("fs", "true"),
-        ("fontconfig", "true"),
         ("memmap", "not(target_family = \"wasm\")"),
         // tiny-skia's PNG codec; resvg turns it on, on every target.
         ("png-format", "true"),

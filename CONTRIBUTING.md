@@ -41,6 +41,7 @@ run before either exists) and writes the files.
 | `crates/napi-gen/src/dispose.rs` | `dispose()` for the classes `class.rs` does not make, `[Symbol.dispose]` set at load, and the `.d.ts` header declaring it |
 | `crates/napi-gen/src/twin.rs` | the `*Async` twins `Config::asynchronous` lists: arguments made owned on the main thread, the call on a worker thread, leases |
 | `crates/napi-gen/src/cfg.rs` | which upstream methods exist on which target: their `#[cfg(feature = ..)]`, translated through `Config::features` |
+| `crates/napi-gen/src/used.rs` | which `Config` entries matched upstream: one that matched nothing fails the build |
 | `crates/napi-gen/src/lib.rs` | `Config`: what the phases ask the binding crate, and the `report!` macro |
 | `build/config.rs` | **everything specific to resvg**: the `napi_gen::Config` (`GEN`): the crates with their roots, roles and namespaces, the crate paths (`uses`), the hand-written `guard` module, the allowlists, the hooks and the feature gates. Wrapping another crate starts by rewriting this file and `template.rs` (see [Binding a new crate](#binding-a-new-crate)) |
 | `build/template.rs` | **the resvg-specific items of the generated file, by hand**: `indent_from_js`, the one converter `GEN` names |
@@ -170,6 +171,13 @@ cargo warnings when `log_env` is set. Then:
 - Run the build with `log_env` set and read the report: every type left out
   says why. Each allowlist entry is a decision recorded beside it, as in
   `build/config.rs`.
+- An entry that matches nothing upstream fails the build, all of them in one
+  message, each as `Config::<list>: <entry> matched nothing`: a provider for
+  a field type upstream renamed, a feature gating nothing emitted, a node
+  type no member returns. After an upstream bump, that is the list of
+  decisions to revisit. `napi_gen::used` says what matching means for each
+  list; `classes`, `functions`, `projections`, `option_objects` and
+  `hand_written` fail where they are read instead, naming what is missing.
 
 ### The namespaces
 
@@ -271,7 +279,7 @@ hooks:
   upstream `static` table without a bounds check, by its name suffix and the
   table (`*_precision` and `POW_VEC`). It is clamped to the table's last index,
   read off the table by `emit::index_bounds`, and the build fails when the
-  suffix matches nothing.
+  suffix matches nothing (`Config::index_bounded: _precision matched nothing`).
 
 An argument `&O` of a listed option struct takes the object, optional: left
 out, it is `O::default()`. The toy tests the conversion through

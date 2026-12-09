@@ -666,7 +666,10 @@ impl<'a> Classes<'a> {
     ) -> Option<(usize, Ident)> {
         let last = segs.last()?;
         let (class, via, derived) = match self.config.views.iter().find(|v| v.ty == last) {
-            Some(v) => (v.class.to_string(), v.via.to_string(), None),
+            Some(v) => {
+                crate::used::mark("Config::views", v.ty);
+                (v.class.to_string(), v.via.to_string(), None)
+            }
             None => {
                 let mut found = self.classes.iter().enumerate().flat_map(|(i, c)| {
                     view_methods(self.sources[c.source].files, &c.name)
@@ -938,6 +941,9 @@ impl<'a> Classes<'a> {
             return None;
         };
         let (mut decls, mut inits, mut borrows) = (Vec::new(), Vec::new(), false);
+        // The `Config::non_empty` fields checked: matched once the form is
+        // emitted, which a later field without one forbids.
+        let mut non_empty = Vec::new();
         for f in &named.named {
             if !is_pub(&f.vis) {
                 return None;
@@ -951,6 +957,7 @@ impl<'a> Classes<'a> {
                 .non_empty
                 .contains(&(name, id.to_string().as_str()))
                 .then(|| {
+                    non_empty.push(format!("{name}.{id}"));
                     let why = format!("{label} may not be empty");
                     quote! {
                         if v.is_empty() {
@@ -976,6 +983,9 @@ impl<'a> Classes<'a> {
         let doc = format!(
             " Every public field of `{name}`, as a plain object: what a member taking one by value reads."
         );
+        for e in non_empty {
+            crate::used::mark("Config::non_empty", &e);
+        }
         Some(quote! {
             #[doc = #doc]
             #[napi(object, object_to_js = false)]
@@ -1994,28 +2004,6 @@ impl<'a> Classes<'a> {
             .borrow()
             .iter()
             .filter_map(|((s, name), code)| Some((*s, name.clone(), code.clone()?)))
-            .collect()
-    }
-
-    /// The `Config::non_empty` entries no emitted input form has: each a
-    /// field of a data type an argument takes by value, or the build fails.
-    pub fn unused_non_empty(&self) -> Vec<String> {
-        let inputs = self.inputs.borrow();
-        self.config
-            .non_empty
-            .iter()
-            .filter(|(ty, field)| {
-                !inputs.iter().any(|((s, name), code)| {
-                    name == ty
-                        && code.is_some()
-                        && crate::vocab::struct_fields_opt(self.sources[*s].files, name)
-                            .is_some_and(|f| {
-                                f.iter()
-                                    .any(|f| f.ident.as_ref().is_some_and(|i| i == field))
-                            })
-                })
-            })
-            .map(|(ty, field)| format!("{ty}.{field}"))
             .collect()
     }
 

@@ -17,6 +17,8 @@
 //!   dispose  `dispose()` and `[Symbol.dispose]` for every class
 //!   statics  associated constants, as static read-only properties
 //!   twin     `*Async` twins, on a worker thread, with leases
+//!   used     which config entries matched upstream: one that matched
+//!            nothing fails the build
 //!   generate the whole pipeline, in order, writing the binding crate's
 //!            `src/lib.rs`: what a build script calls
 //!
@@ -24,7 +26,9 @@
 //! a [`Config`] and hands it to the phases that read it -- inside the
 //! [`vocab::Vocab`] and the [`class::Classes`] most of them already take, or as
 //! an argument to the few that run before either exists. No global: two
-//! configs can live in one process (the unit tests use that).
+//! configs can live in one process (the unit tests use that). The one
+//! exception is [`used`]'s record of the entries that matched, a
+//! thread-local live only for one run.
 
 /// The codegen's own report: what it derived from upstream, and what it left
 /// alone with the reason. Cargo gives a build script no channel but
@@ -50,11 +54,17 @@ pub mod shape;
 pub mod sources;
 pub mod statics;
 pub mod twin;
+pub mod used;
 pub mod vocab;
 
 /// What the phases need to know about the wrapped crates and do not discover
 /// on their own. Each list is an API decision, not a description of upstream:
 /// the build script owns the values, and says why each one is there.
+///
+/// An entry that matches nothing upstream fails the build: a stale one after
+/// an upstream bump is loud, not silently ignored. [`used`] says what
+/// matching means for each list, and which lists fail where they are read
+/// instead.
 ///
 /// `Copy`: every list is `&'static`, so a phase holds its own copy rather
 /// than a borrow. [`Config::EMPTY`] (and `Default`) is the empty config:
@@ -125,7 +135,8 @@ pub struct Config {
     pub not_data: &'static [&'static str],
     /// Upstream Cargo features an emitted method can be gated on, and what
     /// each is for the binding crate: `"true"` (always built) or a cfg it is
-    /// built under. A gate listed nowhere fails the build.
+    /// built under. A gate listed nowhere fails the build, and so does an
+    /// entry gating nothing emitted.
     pub features: &'static [(&'static str, &'static str)],
     /// Upstream types mirrored as classes of the namespaced surface by
     /// [`class::Classes`], by source root and name (`("toy", "Canvas")`):

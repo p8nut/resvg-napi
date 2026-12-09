@@ -92,7 +92,11 @@ fn translate(config: &Config, meta: &syn::Meta) -> Pred {
                 panic!("cfg(feature = ..) without a string");
             };
             let name = s.value();
-            match config.features.iter().find(|(f, _)| *f == name) {
+            let listed = config.features.iter().find(|(f, _)| *f == name);
+            if listed.is_some() {
+                crate::used::mark("Config::features", &name);
+            }
+            match listed {
                 Some((_, "true")) => Pred::True,
                 Some((_, ours)) => translate(
                     config,
@@ -247,6 +251,23 @@ mod tests {
         assert_eq!(
             attr_under(&[("x", "unix")]),
             quote!(#[cfg(unix)]).to_string()
+        );
+    }
+
+    /// A gate on a listed feature is that entry matching
+    /// (`crate::used`): one gating nothing emitted fails the build.
+    #[test]
+    fn a_gate_marks_its_feature_used() {
+        let config = Config {
+            features: &[("x", "true"), ("y", "true")],
+            ..Config::default()
+        };
+        let run = crate::used::Record::start();
+        attr(&config, &gated());
+        let used = run.finish();
+        assert_eq!(
+            crate::used::unused(&config, &used),
+            ["Config::features: y matched nothing"]
         );
     }
 

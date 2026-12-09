@@ -287,67 +287,6 @@ pub type TinySkiaPathSegmentUnion = Either5<
     TinySkiaPathSegmentQuadTo,
     TinySkiaPathSegmentCubicTo,
 >;
-#[doc = " A color interpolation mode."]
-#[doc = ""]
-#[doc = " The default is `ColorInterpolation::LinearRGB`."]
-#[napi(
-    string_enum = "camelCase",
-    js_name = "ColorInterpolation",
-    namespace = "usvg"
-)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub enum UsvgColorInterpolation {
-    SRGB,
-    LinearRGB,
-}
-#[doc = " An edges processing mode."]
-#[napi(string_enum = "camelCase", js_name = "EdgeMode", namespace = "usvg")]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub enum UsvgEdgeMode {
-    None,
-    Duplicate,
-    Wrap,
-}
-#[doc = " A color channel."]
-#[napi(
-    string_enum = "camelCase",
-    js_name = "ColorChannel",
-    namespace = "usvg"
-)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub enum UsvgColorChannel {
-    R,
-    G,
-    B,
-    A,
-}
-#[doc = " A morphology operation."]
-#[napi(
-    string_enum = "camelCase",
-    js_name = "MorphologyOperator",
-    namespace = "usvg"
-)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub enum UsvgMorphologyOperator {
-    Erode,
-    Dilate,
-}
-#[doc = " A turbulence kind for the `feTurbulence` filter."]
-#[napi(
-    string_enum = "camelCase",
-    js_name = "TurbulenceKind",
-    namespace = "usvg"
-)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub enum UsvgTurbulenceKind {
-    FractalNoise,
-    Turbulence,
-}
 #[doc = " A shape rendering method."]
 #[doc = ""]
 #[doc = " `shape-rendering` attribute in the SVG."]
@@ -420,6 +359,20 @@ pub enum UsvgBlendMode {
     Color,
     Luminosity,
     PlusLighter,
+}
+#[doc = " A color interpolation mode."]
+#[doc = ""]
+#[doc = " The default is `ColorInterpolation::LinearRGB`."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "ColorInterpolation",
+    namespace = "usvg"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum UsvgColorInterpolation {
+    SRGB,
+    LinearRGB,
 }
 #[doc = " A spread method."]
 #[doc = ""]
@@ -602,13 +555,6 @@ pub enum UsvgWritingMode {
     LeftToRight,
     TopToBottom,
 }
-#[doc = " A font database."]
-#[doc = ""]
-#[doc = " A shared `usvg::fontdb::Database`, copied on the first write while shared."]
-#[napi(js_name = "Database", namespace = "fontdb")]
-pub struct FontdbDatabase {
-    inner: napi_support::Slot<std::sync::Arc<usvg::fontdb::Database>>,
-}
 #[doc = " Processing options."]
 #[doc = ""]
 #[doc = " Every field is optional: one left out keeps the `Default` value."]
@@ -673,6 +619,31 @@ pub struct UsvgOptions<'a> {
     #[doc = ""]
     #[doc = " A `tiny_skia.Size`: `tiny_skia.Size.fromWh(width, height)`."]
     pub default_size: Option<ClassInstance<'a, TinySkiaSize>>,
+    #[doc = " A CSS stylesheet that should be injected into the SVG. Can be used to overwrite"]
+    #[doc = " certain attributes."]
+    pub style_sheet: Option<String>,
+    #[doc = " The maximum nesting allowed while parsing. If this limit is exceeded,"]
+    #[doc = " the parser will return an error."]
+    pub max_depth: Option<f64>,
+}
+#[doc = " A [`FontResolver`] that selects fonts from a [`fontdb::Database`]."]
+#[doc = ""]
+#[doc = " A shared, read-only `usvg::FontdbResolver`."]
+#[napi(js_name = "FontdbResolver", namespace = "usvg")]
+pub struct UsvgFontdbResolver {
+    inner: napi_support::Slot<std::sync::Arc<usvg::FontdbResolver>>,
+}
+#[doc = " Resolves the external resources a document refers to while it is parsed."]
+#[doc = ""]
+#[doc = " Every field is optional: one left out keeps the `Default` value."]
+#[napi(
+    object,
+    object_to_js = false,
+    js_name = "Resolvers",
+    namespace = "usvg"
+)]
+#[derive(Default)]
+pub struct UsvgResolvers<'a> {
     #[doc = " Specifies the way `xlink:href` in `<image>` elements should be handled."]
     #[doc = ""]
     #[doc = " Default: see type's documentation for details"]
@@ -682,31 +653,20 @@ pub struct UsvgOptions<'a> {
     #[doc = " Left out, usvg's default applies, as in Rust: it reads any path"]
     #[doc = " an `<image href>` names and decodes any image. Do not parse"]
     #[doc = " untrusted SVG without one. One instance per parse."]
-    pub image_href_resolver: Option<ClassInstance<'a, GuardImageHrefResolver>>,
-    #[doc = " Specifies how fonts should be resolved and loaded."]
+    pub image_href: Option<ClassInstance<'a, GuardImageHrefResolver>>,
+    #[doc = " Selects and loads the fonts used by text."]
     #[doc = ""]
-    #[doc = " A `guard.FontResolver`, recording the named families the"]
-    #[doc = " database lacks. Left out, usvg's default selection applies."]
-    pub font_resolver: Option<ClassInstance<'a, GuardFontResolver>>,
-    #[doc = " A database of fonts usable by text."]
+    #[doc = " Default: a resolver without any fonts."]
     #[doc = ""]
-    #[doc = " This is a base database. If a custom `font_resolver` is specified,"]
-    #[doc = " additional fonts can be loaded during parsing. Those will be added to a"]
-    #[doc = " copy of this database. The full database containing all fonts referenced"]
-    #[doc = " in a `Tree` becomes available as [`Tree::fontdb`](crate::Tree::fontdb)"]
-    #[doc = " after parsing. If no fonts were loaded dynamically, that database will"]
-    #[doc = " be the same as this one."]
-    #[doc = ""]
-    #[doc = " A `fontdb.Database`, shared with the parse rather than copied."]
-    #[doc = " Left out, the database is empty, as in Rust: text then renders"]
-    #[doc = " nothing. Load fonts into a `fontdb.Database` and pass it here."]
-    pub fontdb: Option<ClassInstance<'a, FontdbDatabase>>,
-    #[doc = " A CSS stylesheet that should be injected into the SVG. Can be used to overwrite"]
-    #[doc = " certain attributes."]
-    pub style_sheet: Option<String>,
-    #[doc = " The maximum nesting allowed while parsing. If this limit is exceeded,"]
-    #[doc = " the parser will return an error."]
-    pub max_depth: Option<f64>,
+    #[doc = " A `guard.FontResolver` over a `fontdb.Database`, recording the"]
+    #[doc = " named families the database lacks, or a `usvg.FontdbResolver`."]
+    #[doc = " Left out, no font is selected, as in Rust: text renders nothing."]
+    pub font:
+        Option<Either<ClassInstance<'a, GuardFontResolver>, ClassInstance<'a, UsvgFontdbResolver>>>,
+}
+#[doc = " What a `Resolvers` borrows as trait objects, owned: `parts` makes it, `attach` lends it."]
+pub struct UsvgResolversOwners {
+    font: Option<std::sync::Arc<dyn usvg::FontResolver>>,
 }
 #[doc = " XML writing options."]
 #[doc = ""]
@@ -824,6 +784,23 @@ pub struct UsvgLinearGradient {
 #[napi(js_name = "Filter", namespace = "usvg")]
 pub struct UsvgFilter {
     inner: napi_support::Slot<std::sync::Arc<usvg::filter::Filter>>,
+}
+#[doc = " Identifies a font face within a [`FontResolver`]."]
+#[doc = ""]
+#[doc = " Keys are chosen by the resolver. A key must refer to the same face for as"]
+#[doc = " long as the resolver is used."]
+#[doc = ""]
+#[doc = " A `usvg::FontKey`, held by value."]
+#[napi(js_name = "FontKey", namespace = "usvg")]
+pub struct UsvgFontKey {
+    inner: napi_support::Slot<usvg::FontKey>,
+}
+#[doc = " The data of a font face."]
+#[doc = ""]
+#[doc = " A shared, read-only `usvg::FontData`."]
+#[napi(js_name = "FontData", namespace = "usvg")]
+pub struct UsvgFontData {
+    inner: napi_support::Slot<std::sync::Arc<usvg::FontData>>,
 }
 #[doc = " A nodes tree container."]
 #[doc = ""]
@@ -973,34 +950,6 @@ pub struct UsvgNodeText {
 #[doc = " Any variant of `Node`."]
 #[napi(js_name = "Node", namespace = "usvg")]
 pub type UsvgNodeUnion = Either4<UsvgNodeGroup, UsvgNodePath, UsvgNodeImage, UsvgNodeText>;
-#[doc = " The payload-free variants of `Input`."]
-#[napi(object, js_name = "InputPlain", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgInputPlain {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'sourceGraphic' | 'sourceAlpha'")]
-    pub r#type: String,
-}
-#[doc = " `Input::Reference`."]
-#[napi(object, js_name = "InputReference", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgInputReference {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'reference'")]
-    pub r#type: String,
-    pub value: String,
-}
-#[doc = " Any variant of `Input`."]
-#[napi(js_name = "Input", namespace = "usvg")]
-pub type UsvgInputUnion = Either<UsvgInputPlain, UsvgInputReference>;
-#[doc = " Plain view of a `Blend`."]
-#[napi(object, js_name = "Blend", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgBlend {
-    pub input1: UsvgInputUnion,
-    pub input2: UsvgInputUnion,
-    pub mode: UsvgBlendMode,
-}
 #[doc = " Plain view of a `Color`."]
 #[napi(object, js_name = "Color", namespace = "usvg")]
 #[derive(Clone)]
@@ -1009,277 +958,10 @@ pub struct UsvgColor {
     pub green: u32,
     pub blue: u32,
 }
-#[doc = " `ColorMatrixKind::HueRotate`."]
-#[napi(object, js_name = "ColorMatrixKindHueRotate", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgColorMatrixKindHueRotate {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'hueRotate'")]
-    pub r#type: String,
-    pub value: f64,
-}
-#[doc = " `ColorMatrixKind::Matrix`."]
-#[napi(object, js_name = "ColorMatrixKindMatrix", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgColorMatrixKindMatrix {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'matrix'")]
-    pub r#type: String,
-    pub value: Vec<f64>,
-}
-#[doc = " The payload-free variants of `ColorMatrixKind`."]
-#[napi(object, js_name = "ColorMatrixKindPlain", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgColorMatrixKindPlain {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'luminanceToAlpha'")]
-    pub r#type: String,
-}
-#[doc = " `ColorMatrixKind::Saturate`."]
-#[napi(object, js_name = "ColorMatrixKindSaturate", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgColorMatrixKindSaturate {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'saturate'")]
-    pub r#type: String,
-    pub value: f64,
-}
-#[doc = " Any variant of `ColorMatrixKind`."]
-#[napi(js_name = "ColorMatrixKind", namespace = "usvg")]
-pub type UsvgColorMatrixKindUnion = Either4<
-    UsvgColorMatrixKindPlain,
-    UsvgColorMatrixKindMatrix,
-    UsvgColorMatrixKindSaturate,
-    UsvgColorMatrixKindHueRotate,
->;
-#[doc = " Plain view of a `ColorMatrix`."]
-#[napi(object, js_name = "ColorMatrix", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgColorMatrix {
-    pub input: UsvgInputUnion,
-    pub kind: UsvgColorMatrixKindUnion,
-}
-#[doc = " `TransferFunction::Discrete`."]
-#[napi(object, js_name = "TransferFunctionDiscrete", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTransferFunctionDiscrete {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'discrete'")]
-    pub r#type: String,
-    pub value: Vec<f64>,
-}
-#[doc = " `TransferFunction::Gamma`."]
-#[napi(object, js_name = "TransferFunctionGamma", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTransferFunctionGamma {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'gamma'")]
-    pub r#type: String,
-    pub amplitude: f64,
-    pub exponent: f64,
-    pub offset: f64,
-}
-#[doc = " `TransferFunction::Linear`."]
-#[napi(object, js_name = "TransferFunctionLinear", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTransferFunctionLinear {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'linear'")]
-    pub r#type: String,
-    pub slope: f64,
-    pub intercept: f64,
-}
-#[doc = " The payload-free variants of `TransferFunction`."]
-#[napi(object, js_name = "TransferFunctionPlain", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTransferFunctionPlain {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'identity'")]
-    pub r#type: String,
-}
-#[doc = " `TransferFunction::Table`."]
-#[napi(object, js_name = "TransferFunctionTable", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTransferFunctionTable {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'table'")]
-    pub r#type: String,
-    pub value: Vec<f64>,
-}
-#[doc = " Any variant of `TransferFunction`."]
-#[napi(js_name = "TransferFunction", namespace = "usvg")]
-pub type UsvgTransferFunctionUnion = Either5<
-    UsvgTransferFunctionPlain,
-    UsvgTransferFunctionTable,
-    UsvgTransferFunctionDiscrete,
-    UsvgTransferFunctionLinear,
-    UsvgTransferFunctionGamma,
->;
-#[doc = " Plain view of a `ComponentTransfer`."]
-#[napi(object, js_name = "ComponentTransfer", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgComponentTransfer {
-    pub input: UsvgInputUnion,
-    pub func_r: UsvgTransferFunctionUnion,
-    pub func_g: UsvgTransferFunctionUnion,
-    pub func_b: UsvgTransferFunctionUnion,
-    pub func_a: UsvgTransferFunctionUnion,
-}
-#[doc = " `CompositeOperator::Arithmetic`."]
-#[napi(object, js_name = "CompositeOperatorArithmetic", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgCompositeOperatorArithmetic {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'arithmetic'")]
-    pub r#type: String,
-    pub k1: f64,
-    pub k2: f64,
-    pub k3: f64,
-    pub k4: f64,
-}
-#[doc = " The payload-free variants of `CompositeOperator`."]
-#[napi(object, js_name = "CompositeOperatorPlain", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgCompositeOperatorPlain {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'over' | 'in' | 'out' | 'atop' | 'xor' | 'lighter'")]
-    pub r#type: String,
-}
-#[doc = " Any variant of `CompositeOperator`."]
-#[napi(js_name = "CompositeOperator", namespace = "usvg")]
-pub type UsvgCompositeOperatorUnion =
-    Either<UsvgCompositeOperatorPlain, UsvgCompositeOperatorArithmetic>;
-#[doc = " Plain view of a `Composite`."]
-#[napi(object, js_name = "Composite", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgComposite {
-    pub input1: UsvgInputUnion,
-    pub input2: UsvgInputUnion,
-    pub operator: UsvgCompositeOperatorUnion,
-}
-#[doc = " Plain view of a `ConvolveMatrixData`."]
-#[napi(object, js_name = "ConvolveMatrixData", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgConvolveMatrixData {
-    pub target_x: u32,
-    pub target_y: u32,
-    pub columns: u32,
-    pub rows: u32,
-    pub data: Vec<f64>,
-}
-#[doc = " Plain view of a `ConvolveMatrix`."]
-#[napi(object, js_name = "ConvolveMatrix", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgConvolveMatrix {
-    pub input: UsvgInputUnion,
-    pub matrix: UsvgConvolveMatrixData,
-    pub divisor: f64,
-    pub bias: f64,
-    pub edge_mode: UsvgEdgeMode,
-    pub preserve_alpha: bool,
-}
-#[doc = " Plain view of a `DistantLight`."]
-#[napi(object, js_name = "DistantLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgDistantLight {
-    pub azimuth: f64,
-    pub elevation: f64,
-}
-#[doc = " `LightSource::DistantLight`."]
-#[napi(object, js_name = "LightSourceDistantLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgLightSourceDistantLight {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'distantLight'")]
-    pub r#type: String,
-    pub value: UsvgDistantLight,
-}
-#[doc = " Plain view of a `PointLight`."]
-#[napi(object, js_name = "PointLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgPointLight {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-}
-#[doc = " `LightSource::PointLight`."]
-#[napi(object, js_name = "LightSourcePointLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgLightSourcePointLight {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'pointLight'")]
-    pub r#type: String,
-    pub value: UsvgPointLight,
-}
-#[doc = " Plain view of a `SpotLight`."]
-#[napi(object, js_name = "SpotLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgSpotLight {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    pub points_at_x: f64,
-    pub points_at_y: f64,
-    pub points_at_z: f64,
-    pub specular_exponent: f64,
-    pub limiting_cone_angle: Option<f64>,
-}
-#[doc = " `LightSource::SpotLight`."]
-#[napi(object, js_name = "LightSourceSpotLight", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgLightSourceSpotLight {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'spotLight'")]
-    pub r#type: String,
-    pub value: UsvgSpotLight,
-}
-#[doc = " Any variant of `LightSource`."]
-#[napi(js_name = "LightSource", namespace = "usvg")]
-pub type UsvgLightSourceUnion =
-    Either3<UsvgLightSourceDistantLight, UsvgLightSourcePointLight, UsvgLightSourceSpotLight>;
-#[doc = " Plain view of a `DiffuseLighting`."]
-#[napi(object, js_name = "DiffuseLighting", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgDiffuseLighting {
-    pub input: UsvgInputUnion,
-    pub surface_scale: f64,
-    pub diffuse_constant: f64,
-    pub lighting_color: UsvgColor,
-    pub light_source: UsvgLightSourceUnion,
-}
-#[doc = " Plain view of a `DisplacementMap`."]
-#[napi(object, js_name = "DisplacementMap", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgDisplacementMap {
-    pub input1: UsvgInputUnion,
-    pub input2: UsvgInputUnion,
-    pub scale: f64,
-    pub x_channel_selector: UsvgColorChannel,
-    pub y_channel_selector: UsvgColorChannel,
-}
-#[doc = " Plain view of a `DropShadow`."]
-#[napi(object, js_name = "DropShadow", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgDropShadow {
-    pub input: UsvgInputUnion,
-    pub dx: f64,
-    pub dy: f64,
-    pub std_dev_x: f64,
-    pub std_dev_y: f64,
-    pub color: UsvgColor,
-    pub opacity: f64,
-}
 #[doc = " Read-only view of a `Fill`."]
 #[napi(js_name = "Fill", namespace = "usvg")]
 pub struct UsvgFill {
     inner: napi_support::Slot<napi_support::Projection<usvg::Fill>>,
-}
-#[doc = " Plain view of a `Flood`."]
-#[napi(object, js_name = "Flood", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgFlood {
-    pub color: UsvgColor,
-    pub opacity: f64,
 }
 #[doc = " `FontFamily::Named`."]
 #[napi(object, js_name = "FontFamilyNamed", namespace = "usvg")]
@@ -1318,62 +1000,15 @@ pub struct UsvgFont {
     pub weight: u32,
     pub variations: Vec<UsvgFontVariation>,
 }
-#[doc = " Plain view of a `GaussianBlur`."]
-#[napi(object, js_name = "GaussianBlur", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgGaussianBlur {
-    pub input: UsvgInputUnion,
-    pub std_dev_x: f64,
-    pub std_dev_y: f64,
-}
-#[doc = " Plain view of a `Merge`."]
-#[napi(object, js_name = "Merge", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgMerge {
-    pub inputs: Vec<UsvgInputUnion>,
-}
-#[doc = " Plain view of a `Morphology`."]
-#[napi(object, js_name = "Morphology", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgMorphology {
-    pub input: UsvgInputUnion,
-    pub operator: UsvgMorphologyOperator,
-    pub radius_x: f64,
-    pub radius_y: f64,
-}
-#[doc = " Plain view of a `Offset`."]
-#[napi(object, js_name = "Offset", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgOffset {
-    pub input: UsvgInputUnion,
-    pub dx: f64,
-    pub dy: f64,
-}
 #[doc = " Read-only view of a `PositionedGlyph`."]
 #[napi(js_name = "PositionedGlyph", namespace = "usvg")]
 pub struct UsvgPositionedGlyph {
     inner: napi_support::Slot<napi_support::Projection<usvg::layout::PositionedGlyph>>,
 }
-#[doc = " Read-only view of a `Primitive`."]
-#[napi(js_name = "Primitive", namespace = "usvg")]
-pub struct UsvgPrimitive {
-    inner: napi_support::Slot<napi_support::Projection<usvg::filter::Primitive>>,
-}
 #[doc = " Read-only view of a `Span`."]
 #[napi(js_name = "Span", namespace = "usvg")]
 pub struct UsvgSpan {
     inner: napi_support::Slot<napi_support::Projection<usvg::layout::Span>>,
-}
-#[doc = " Plain view of a `SpecularLighting`."]
-#[napi(object, js_name = "SpecularLighting", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgSpecularLighting {
-    pub input: UsvgInputUnion,
-    pub surface_scale: f64,
-    pub specular_constant: f64,
-    pub specular_exponent: f64,
-    pub lighting_color: UsvgColor,
-    pub light_source: UsvgLightSourceUnion,
 }
 #[doc = " Plain view of a `Stop`."]
 #[napi(object, js_name = "Stop", namespace = "usvg")]
@@ -1407,28 +1042,6 @@ pub struct UsvgTextDecorationStyle {
 #[napi(js_name = "TextSpan", namespace = "usvg")]
 pub struct UsvgTextSpan {
     inner: napi_support::Slot<napi_support::Projection<usvg::TextSpan>>,
-}
-#[doc = " Plain view of a `Tile`."]
-#[napi(object, js_name = "Tile", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTile {
-    pub input: UsvgInputUnion,
-}
-#[doc = " Plain view of a `Turbulence`."]
-#[napi(object, js_name = "Turbulence", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgTurbulence {
-    pub base_frequency_x: f64,
-    pub base_frequency_y: f64,
-    pub num_octaves: u32,
-    pub seed: i32,
-    pub stitch_tiles: bool,
-    pub kind: UsvgTurbulenceKind,
-}
-#[doc = " Read-only view of a `filter::Image`."]
-#[napi(js_name = "FilterImage", namespace = "usvg")]
-pub struct UsvgFilterImage {
-    inner: napi_support::Slot<napi_support::Projection<usvg::filter::Image>>,
 }
 #[doc = " The payload-free variants of `BaselineShift`."]
 #[napi(object, js_name = "BaselineShiftPlain", namespace = "usvg")]
@@ -1491,184 +1104,6 @@ pub type UsvgImageKindUnion = Either5<
     UsvgImageKindGif,
     UsvgImageKindWebp,
     UsvgImageKindSvg,
->;
-#[doc = " `Kind::Blend`."]
-#[napi(object, js_name = "KindBlend", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindBlend {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'blend'")]
-    pub r#type: String,
-    pub value: UsvgBlend,
-}
-#[doc = " `Kind::ColorMatrix`."]
-#[napi(object, js_name = "KindColorMatrix", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindColorMatrix {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'colorMatrix'")]
-    pub r#type: String,
-    pub value: UsvgColorMatrix,
-}
-#[doc = " `Kind::ComponentTransfer`."]
-#[napi(object, js_name = "KindComponentTransfer", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindComponentTransfer {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'componentTransfer'")]
-    pub r#type: String,
-    pub value: UsvgComponentTransfer,
-}
-#[doc = " `Kind::Composite`."]
-#[napi(object, js_name = "KindComposite", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindComposite {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'composite'")]
-    pub r#type: String,
-    pub value: UsvgComposite,
-}
-#[doc = " `Kind::ConvolveMatrix`."]
-#[napi(object, js_name = "KindConvolveMatrix", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindConvolveMatrix {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'convolveMatrix'")]
-    pub r#type: String,
-    pub value: UsvgConvolveMatrix,
-}
-#[doc = " `Kind::DiffuseLighting`."]
-#[napi(object, js_name = "KindDiffuseLighting", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindDiffuseLighting {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'diffuseLighting'")]
-    pub r#type: String,
-    pub value: UsvgDiffuseLighting,
-}
-#[doc = " `Kind::DisplacementMap`."]
-#[napi(object, js_name = "KindDisplacementMap", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindDisplacementMap {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'displacementMap'")]
-    pub r#type: String,
-    pub value: UsvgDisplacementMap,
-}
-#[doc = " `Kind::DropShadow`."]
-#[napi(object, js_name = "KindDropShadow", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindDropShadow {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'dropShadow'")]
-    pub r#type: String,
-    pub value: UsvgDropShadow,
-}
-#[doc = " `Kind::Flood`."]
-#[napi(object, js_name = "KindFlood", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindFlood {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'flood'")]
-    pub r#type: String,
-    pub value: UsvgFlood,
-}
-#[doc = " `Kind::GaussianBlur`."]
-#[napi(object, js_name = "KindGaussianBlur", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindGaussianBlur {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'gaussianBlur'")]
-    pub r#type: String,
-    pub value: UsvgGaussianBlur,
-}
-#[doc = " `Kind::Image`."]
-#[napi(
-    object,
-    object_from_js = false,
-    js_name = "KindImage",
-    namespace = "usvg"
-)]
-pub struct UsvgKindImage {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'image'")]
-    pub r#type: String,
-    pub value: UsvgFilterImage,
-}
-#[doc = " `Kind::Merge`."]
-#[napi(object, js_name = "KindMerge", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindMerge {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'merge'")]
-    pub r#type: String,
-    pub value: UsvgMerge,
-}
-#[doc = " `Kind::Morphology`."]
-#[napi(object, js_name = "KindMorphology", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindMorphology {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'morphology'")]
-    pub r#type: String,
-    pub value: UsvgMorphology,
-}
-#[doc = " `Kind::Offset`."]
-#[napi(object, js_name = "KindOffset", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindOffset {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'offset'")]
-    pub r#type: String,
-    pub value: UsvgOffset,
-}
-#[doc = " `Kind::SpecularLighting`."]
-#[napi(object, js_name = "KindSpecularLighting", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindSpecularLighting {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'specularLighting'")]
-    pub r#type: String,
-    pub value: UsvgSpecularLighting,
-}
-#[doc = " `Kind::Tile`."]
-#[napi(object, js_name = "KindTile", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindTile {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'tile'")]
-    pub r#type: String,
-    pub value: UsvgTile,
-}
-#[doc = " `Kind::Turbulence`."]
-#[napi(object, js_name = "KindTurbulence", namespace = "usvg")]
-#[derive(Clone)]
-pub struct UsvgKindTurbulence {
-    #[doc = " Discriminant. Narrow on this."]
-    #[napi(ts_type = "'turbulence'")]
-    pub r#type: String,
-    pub value: UsvgTurbulence,
-}
-#[doc = " Any variant of `Kind`."]
-#[napi(js_name = "Kind", namespace = "usvg")]
-pub type UsvgKindUnion = Either17<
-    UsvgKindBlend,
-    UsvgKindColorMatrix,
-    UsvgKindComponentTransfer,
-    UsvgKindComposite,
-    UsvgKindConvolveMatrix,
-    UsvgKindDiffuseLighting,
-    UsvgKindDisplacementMap,
-    UsvgKindDropShadow,
-    UsvgKindFlood,
-    UsvgKindGaussianBlur,
-    UsvgKindImage,
-    UsvgKindMerge,
-    UsvgKindMorphology,
-    UsvgKindOffset,
-    UsvgKindSpecularLighting,
-    UsvgKindTile,
-    UsvgKindTurbulence,
 >;
 #[doc = " `Paint::Color`."]
 #[napi(object, js_name = "PaintColor", namespace = "usvg")]
@@ -1746,6 +1181,746 @@ pub struct UsvgTextFlowPath {
 #[doc = " Any variant of `TextFlow`."]
 #[napi(js_name = "TextFlow", namespace = "usvg")]
 pub type UsvgTextFlowUnion = Either<UsvgTextFlowPlain, UsvgTextFlowPath>;
+#[doc = " The color space a filter primitive operates in (`color-interpolation-filters`)."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "ColorInterpolation",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesColorInterpolation {
+    Auto,
+    Srgb,
+    LinearRgb,
+}
+#[doc = " A blend mode from Compositing and Blending Level 1."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "BlendMode",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesBlendMode {
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
+}
+#[doc = " A color or alpha channel of an image."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "ColorChannel",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesColorChannel {
+    R,
+    G,
+    B,
+    A,
+}
+#[doc = " How an input is extended beyond its borders (`edgeMode`)."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "EdgeMode",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesEdgeMode {
+    Duplicate,
+    Wrap,
+    Mirror,
+    None,
+}
+#[doc = " Whether a [`Morphology`] thins or fattens the input."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "MorphologyOperator",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesMorphologyOperator {
+    Erode,
+    Dilate,
+}
+#[doc = " The noise function of a [`Turbulence`]."]
+#[napi(
+    string_enum = "camelCase",
+    js_name = "TurbulenceType",
+    namespace = "filtra_types"
+)]
+#[derive(Copy, Clone)]
+#[allow(non_camel_case_types)]
+pub enum FiltraTypesTurbulenceType {
+    FractalNoise,
+    Turbulence,
+}
+#[doc = " Plain view of a `Blend`."]
+#[napi(object, js_name = "Blend", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesBlend {
+    pub mode: FiltraTypesBlendMode,
+    pub no_composite: bool,
+}
+#[doc = " `TransferFunction::Discrete`."]
+#[napi(
+    object,
+    js_name = "TransferFunctionDiscrete",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesTransferFunctionDiscrete {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'discrete'")]
+    pub r#type: String,
+    pub value: Vec<f64>,
+}
+#[doc = " `TransferFunction::Gamma`."]
+#[napi(object, js_name = "TransferFunctionGamma", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesTransferFunctionGamma {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'gamma'")]
+    pub r#type: String,
+    pub amplitude: f64,
+    pub exponent: f64,
+    pub offset: f64,
+}
+#[doc = " `TransferFunction::Linear`."]
+#[napi(object, js_name = "TransferFunctionLinear", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesTransferFunctionLinear {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'linear'")]
+    pub r#type: String,
+    pub slope: f64,
+    pub intercept: f64,
+}
+#[doc = " The payload-free variants of `TransferFunction`."]
+#[napi(object, js_name = "TransferFunctionPlain", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesTransferFunctionPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'identity'")]
+    pub r#type: String,
+}
+#[doc = " `TransferFunction::Table`."]
+#[napi(object, js_name = "TransferFunctionTable", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesTransferFunctionTable {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'table'")]
+    pub r#type: String,
+    pub value: Vec<f64>,
+}
+#[doc = " Any variant of `TransferFunction`."]
+#[napi(js_name = "TransferFunction", namespace = "filtra_types")]
+pub type FiltraTypesTransferFunctionUnion = Either5<
+    FiltraTypesTransferFunctionPlain,
+    FiltraTypesTransferFunctionTable,
+    FiltraTypesTransferFunctionDiscrete,
+    FiltraTypesTransferFunctionLinear,
+    FiltraTypesTransferFunctionGamma,
+>;
+#[doc = " Plain view of a `ComponentTransfer`."]
+#[napi(object, js_name = "ComponentTransfer", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesComponentTransfer {
+    pub red: FiltraTypesTransferFunctionUnion,
+    pub green: FiltraTypesTransferFunctionUnion,
+    pub blue: FiltraTypesTransferFunctionUnion,
+    pub alpha: FiltraTypesTransferFunctionUnion,
+}
+#[doc = " `CompositeOperator::Arithmetic`."]
+#[napi(
+    object,
+    js_name = "CompositeOperatorArithmetic",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesCompositeOperatorArithmetic {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'arithmetic'")]
+    pub r#type: String,
+    pub k1: f64,
+    pub k2: f64,
+    pub k3: f64,
+    pub k4: f64,
+}
+#[doc = " The payload-free variants of `CompositeOperator`."]
+#[napi(object, js_name = "CompositeOperatorPlain", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesCompositeOperatorPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'over' | 'in' | 'out' | 'atop' | 'xor' | 'lighter'")]
+    pub r#type: String,
+}
+#[doc = " Any variant of `CompositeOperator`."]
+#[napi(js_name = "CompositeOperator", namespace = "filtra_types")]
+pub type FiltraTypesCompositeOperatorUnion =
+    Either<FiltraTypesCompositeOperatorPlain, FiltraTypesCompositeOperatorArithmetic>;
+#[doc = " Plain view of a `Composite`."]
+#[napi(object, js_name = "Composite", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesComposite {
+    pub operator: FiltraTypesCompositeOperatorUnion,
+}
+#[doc = " Read-only view of a `ConvolveMatrix`."]
+#[napi(js_name = "ConvolveMatrix", namespace = "filtra_types")]
+pub struct FiltraTypesConvolveMatrix {
+    inner: napi_support::Slot<napi_support::Projection<usvg::filtra_types::ConvolveMatrix>>,
+}
+#[doc = " Read-only view of a `DiffuseLighting`."]
+#[napi(js_name = "DiffuseLighting", namespace = "filtra_types")]
+pub struct FiltraTypesDiffuseLighting {
+    inner: napi_support::Slot<napi_support::Projection<usvg::filtra_types::DiffuseLighting>>,
+}
+#[doc = " Plain view of a `DisplacementMap`."]
+#[napi(object, js_name = "DisplacementMap", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesDisplacementMap {
+    pub scale: f64,
+    pub x_channel: FiltraTypesColorChannel,
+    pub y_channel: FiltraTypesColorChannel,
+}
+#[doc = " Plain view of a `DistantLight`."]
+#[napi(object, js_name = "DistantLight", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesDistantLight {
+    pub azimuth: f64,
+    pub elevation: f64,
+}
+#[doc = " Plain view of a `filtra_types::Color`."]
+#[napi(object, js_name = "Color", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesColor {
+    pub r: f64,
+    pub g: f64,
+    pub b: f64,
+    pub a: f64,
+}
+#[doc = " Plain view of a `DropShadow`."]
+#[napi(object, js_name = "DropShadow", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesDropShadow {
+    pub dx: f64,
+    pub dy: f64,
+    pub std_dev_x: f64,
+    pub std_dev_y: f64,
+    pub color: FiltraTypesColor,
+    pub opacity: f64,
+}
+#[doc = " Plain view of a `Flood`."]
+#[napi(object, js_name = "Flood", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFlood {
+    pub color: FiltraTypesColor,
+    pub opacity: f64,
+}
+#[doc = " Plain view of a `GaussianBlur`."]
+#[napi(object, js_name = "GaussianBlur", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesGaussianBlur {
+    pub std_dev_x: f64,
+    pub std_dev_y: f64,
+    pub edge_mode: FiltraTypesEdgeMode,
+}
+#[doc = " Plain view of a `Morphology`."]
+#[napi(object, js_name = "Morphology", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesMorphology {
+    pub operator: FiltraTypesMorphologyOperator,
+    pub radius_x: f64,
+    pub radius_y: f64,
+}
+#[doc = " Plain view of a `Offset`."]
+#[napi(object, js_name = "Offset", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesOffset {
+    pub dx: f64,
+    pub dy: f64,
+}
+#[doc = " Plain view of a `PointLight`."]
+#[napi(object, js_name = "PointLight", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPointLight {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+#[doc = " Read-only view of a `SpecularLighting`."]
+#[napi(js_name = "SpecularLighting", namespace = "filtra_types")]
+pub struct FiltraTypesSpecularLighting {
+    inner: napi_support::Slot<napi_support::Projection<usvg::filtra_types::SpecularLighting>>,
+}
+#[doc = " Plain view of a `SpotLight`."]
+#[napi(object, js_name = "SpotLight", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesSpotLight {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub points_at_x: f64,
+    pub points_at_y: f64,
+    pub points_at_z: f64,
+    pub specular_exponent: f64,
+    pub limiting_cone_angle: Option<f64>,
+}
+#[doc = " Plain view of a `Subregion`."]
+#[napi(object, js_name = "Subregion", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesSubregion {
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+}
+#[doc = " Plain view of a `Turbulence`."]
+#[napi(object, js_name = "Turbulence", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesTurbulence {
+    pub base_frequency_x: f64,
+    pub base_frequency_y: f64,
+    pub num_octaves: i32,
+    pub seed: f64,
+    pub stitch_tiles: bool,
+    pub kind: FiltraTypesTurbulenceType,
+}
+#[doc = " Read-only view of a `filtra_types::Node`."]
+#[napi(js_name = "Node", namespace = "filtra_types")]
+pub struct FiltraTypesNode {
+    inner: napi_support::Slot<napi_support::Projection<usvg::filtra_types::Node<usvg::Group>>>,
+}
+#[doc = " The payload-free variants of `ColorMatrix`."]
+#[napi(object, js_name = "ColorMatrixPlain", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesColorMatrixPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'luminanceToAlpha'")]
+    pub r#type: String,
+}
+#[doc = " `ColorMatrix::Matrix`."]
+#[napi(object, js_name = "ColorMatrixMatrix", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesColorMatrixMatrix {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'matrix'")]
+    pub r#type: String,
+    pub value: Vec<f64>,
+}
+#[doc = " `ColorMatrix::Saturate`."]
+#[napi(object, js_name = "ColorMatrixSaturate", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesColorMatrixSaturate {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'saturate'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `ColorMatrix::HueRotate`."]
+#[napi(object, js_name = "ColorMatrixHueRotate", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesColorMatrixHueRotate {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'hueRotate'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " Any variant of `ColorMatrix`."]
+#[napi(js_name = "ColorMatrix", namespace = "filtra_types")]
+pub type FiltraTypesColorMatrixUnion = Either4<
+    FiltraTypesColorMatrixPlain,
+    FiltraTypesColorMatrixMatrix,
+    FiltraTypesColorMatrixSaturate,
+    FiltraTypesColorMatrixHueRotate,
+>;
+#[doc = " `FilterFunction::Blur`."]
+#[napi(object, js_name = "FilterFunctionBlur", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionBlur {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'blur'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Brightness`."]
+#[napi(
+    object,
+    js_name = "FilterFunctionBrightness",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionBrightness {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'brightness'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Contrast`."]
+#[napi(object, js_name = "FilterFunctionContrast", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionContrast {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'contrast'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::DropShadow`."]
+#[napi(
+    object,
+    js_name = "FilterFunctionDropShadow",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionDropShadow {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'dropShadow'")]
+    pub r#type: String,
+    pub dx: f64,
+    pub dy: f64,
+    pub std_dev: f64,
+    pub color: FiltraTypesColor,
+}
+#[doc = " `FilterFunction::Grayscale`."]
+#[napi(
+    object,
+    js_name = "FilterFunctionGrayscale",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionGrayscale {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'grayscale'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::HueRotate`."]
+#[napi(
+    object,
+    js_name = "FilterFunctionHueRotate",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionHueRotate {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'hueRotate'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Invert`."]
+#[napi(object, js_name = "FilterFunctionInvert", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionInvert {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'invert'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Opacity`."]
+#[napi(object, js_name = "FilterFunctionOpacity", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionOpacity {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'opacity'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Saturate`."]
+#[napi(object, js_name = "FilterFunctionSaturate", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionSaturate {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'saturate'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " `FilterFunction::Sepia`."]
+#[napi(object, js_name = "FilterFunctionSepia", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesFilterFunctionSepia {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'sepia'")]
+    pub r#type: String,
+    pub value: f64,
+}
+#[doc = " Any variant of `FilterFunction`."]
+#[napi(js_name = "FilterFunction", namespace = "filtra_types")]
+pub type FiltraTypesFilterFunctionUnion = Either10<
+    FiltraTypesFilterFunctionBlur,
+    FiltraTypesFilterFunctionBrightness,
+    FiltraTypesFilterFunctionContrast,
+    FiltraTypesFilterFunctionDropShadow,
+    FiltraTypesFilterFunctionGrayscale,
+    FiltraTypesFilterFunctionHueRotate,
+    FiltraTypesFilterFunctionInvert,
+    FiltraTypesFilterFunctionOpacity,
+    FiltraTypesFilterFunctionSaturate,
+    FiltraTypesFilterFunctionSepia,
+>;
+#[doc = " The payload-free variants of `Input`."]
+#[napi(object, js_name = "InputPlain", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesInputPlain {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'sourceGraphic' | 'sourceAlpha'")]
+    pub r#type: String,
+}
+#[doc = " `Input::Result`."]
+#[napi(object, js_name = "InputResult", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesInputResult {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'result'")]
+    pub r#type: String,
+    pub value: u32,
+}
+#[doc = " Any variant of `Input`."]
+#[napi(js_name = "Input", namespace = "filtra_types")]
+pub type FiltraTypesInputUnion = Either<FiltraTypesInputPlain, FiltraTypesInputResult>;
+#[doc = " `LightSource::Distant`."]
+#[napi(object, js_name = "LightSourceDistant", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesLightSourceDistant {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'distant'")]
+    pub r#type: String,
+    pub value: FiltraTypesDistantLight,
+}
+#[doc = " `LightSource::Point`."]
+#[napi(object, js_name = "LightSourcePoint", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesLightSourcePoint {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'point'")]
+    pub r#type: String,
+    pub value: FiltraTypesPointLight,
+}
+#[doc = " `LightSource::Spot`."]
+#[napi(object, js_name = "LightSourceSpot", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesLightSourceSpot {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'spot'")]
+    pub r#type: String,
+    pub value: FiltraTypesSpotLight,
+}
+#[doc = " Any variant of `LightSource`."]
+#[napi(js_name = "LightSource", namespace = "filtra_types")]
+pub type FiltraTypesLightSourceUnion =
+    Either3<FiltraTypesLightSourceDistant, FiltraTypesLightSourcePoint, FiltraTypesLightSourceSpot>;
+#[doc = " `Primitive::Blend`."]
+#[napi(object, js_name = "PrimitiveBlend", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveBlend {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'blend'")]
+    pub r#type: String,
+    pub value: FiltraTypesBlend,
+}
+#[doc = " `Primitive::ColorMatrix`."]
+#[napi(object, js_name = "PrimitiveColorMatrix", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveColorMatrix {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'colorMatrix'")]
+    pub r#type: String,
+    pub value: FiltraTypesColorMatrixUnion,
+}
+#[doc = " `Primitive::ComponentTransfer`."]
+#[napi(
+    object,
+    js_name = "PrimitiveComponentTransfer",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveComponentTransfer {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'componentTransfer'")]
+    pub r#type: String,
+    pub value: FiltraTypesComponentTransfer,
+}
+#[doc = " `Primitive::Composite`."]
+#[napi(object, js_name = "PrimitiveComposite", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveComposite {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'composite'")]
+    pub r#type: String,
+    pub value: FiltraTypesComposite,
+}
+#[doc = " `Primitive::ConvolveMatrix`."]
+#[napi(
+    object,
+    object_from_js = false,
+    js_name = "PrimitiveConvolveMatrix",
+    namespace = "filtra_types"
+)]
+pub struct FiltraTypesPrimitiveConvolveMatrix {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'convolveMatrix'")]
+    pub r#type: String,
+    pub value: FiltraTypesConvolveMatrix,
+}
+#[doc = " `Primitive::DiffuseLighting`."]
+#[napi(
+    object,
+    object_from_js = false,
+    js_name = "PrimitiveDiffuseLighting",
+    namespace = "filtra_types"
+)]
+pub struct FiltraTypesPrimitiveDiffuseLighting {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'diffuseLighting'")]
+    pub r#type: String,
+    pub value: FiltraTypesDiffuseLighting,
+}
+#[doc = " `Primitive::DisplacementMap`."]
+#[napi(
+    object,
+    js_name = "PrimitiveDisplacementMap",
+    namespace = "filtra_types"
+)]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveDisplacementMap {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'displacementMap'")]
+    pub r#type: String,
+    pub value: FiltraTypesDisplacementMap,
+}
+#[doc = " `Primitive::DropShadow`."]
+#[napi(object, js_name = "PrimitiveDropShadow", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveDropShadow {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'dropShadow'")]
+    pub r#type: String,
+    pub value: FiltraTypesDropShadow,
+}
+#[doc = " `Primitive::Flood`."]
+#[napi(object, js_name = "PrimitiveFlood", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveFlood {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'flood'")]
+    pub r#type: String,
+    pub value: FiltraTypesFlood,
+}
+#[doc = " `Primitive::GaussianBlur`."]
+#[napi(object, js_name = "PrimitiveGaussianBlur", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveGaussianBlur {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'gaussianBlur'")]
+    pub r#type: String,
+    pub value: FiltraTypesGaussianBlur,
+}
+#[doc = " `Primitive::Image`."]
+#[napi(
+    object,
+    object_from_js = false,
+    js_name = "PrimitiveImage",
+    namespace = "filtra_types"
+)]
+pub struct FiltraTypesPrimitiveImage {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'image'")]
+    pub r#type: String,
+    pub value: UsvgGroup,
+}
+#[doc = " `Primitive::Merge`."]
+#[napi(object, js_name = "PrimitiveMerge", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveMerge {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'merge'")]
+    pub r#type: String,
+}
+#[doc = " `Primitive::Morphology`."]
+#[napi(object, js_name = "PrimitiveMorphology", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveMorphology {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'morphology'")]
+    pub r#type: String,
+    pub value: FiltraTypesMorphology,
+}
+#[doc = " `Primitive::Offset`."]
+#[napi(object, js_name = "PrimitiveOffset", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveOffset {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'offset'")]
+    pub r#type: String,
+    pub value: FiltraTypesOffset,
+}
+#[doc = " `Primitive::SpecularLighting`."]
+#[napi(
+    object,
+    object_from_js = false,
+    js_name = "PrimitiveSpecularLighting",
+    namespace = "filtra_types"
+)]
+pub struct FiltraTypesPrimitiveSpecularLighting {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'specularLighting'")]
+    pub r#type: String,
+    pub value: FiltraTypesSpecularLighting,
+}
+#[doc = " `Primitive::Tile`."]
+#[napi(object, js_name = "PrimitiveTile", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveTile {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'tile'")]
+    pub r#type: String,
+}
+#[doc = " `Primitive::Turbulence`."]
+#[napi(object, js_name = "PrimitiveTurbulence", namespace = "filtra_types")]
+#[derive(Clone)]
+pub struct FiltraTypesPrimitiveTurbulence {
+    #[doc = " Discriminant. Narrow on this."]
+    #[napi(ts_type = "'turbulence'")]
+    pub r#type: String,
+    pub value: FiltraTypesTurbulence,
+}
+#[doc = " Any variant of `Primitive`."]
+#[napi(js_name = "Primitive", namespace = "filtra_types")]
+pub type FiltraTypesPrimitiveUnion = Either17<
+    FiltraTypesPrimitiveBlend,
+    FiltraTypesPrimitiveColorMatrix,
+    FiltraTypesPrimitiveComponentTransfer,
+    FiltraTypesPrimitiveComposite,
+    FiltraTypesPrimitiveConvolveMatrix,
+    FiltraTypesPrimitiveDiffuseLighting,
+    FiltraTypesPrimitiveDisplacementMap,
+    FiltraTypesPrimitiveDropShadow,
+    FiltraTypesPrimitiveFlood,
+    FiltraTypesPrimitiveGaussianBlur,
+    FiltraTypesPrimitiveImage,
+    FiltraTypesPrimitiveMerge,
+    FiltraTypesPrimitiveMorphology,
+    FiltraTypesPrimitiveOffset,
+    FiltraTypesPrimitiveSpecularLighting,
+    FiltraTypesPrimitiveTile,
+    FiltraTypesPrimitiveTurbulence,
+>;
 #[doc = " Allows italic or oblique faces to be selected."]
 #[napi(string_enum = "camelCase", js_name = "Style", namespace = "fontdb")]
 #[derive(Copy, Clone)]
@@ -2038,6 +2213,13 @@ pub struct FontdbSource {
     pub value: Option<String>,
     #[doc = " The bytes the variant carries, copied: required for `'binary'`, ignored otherwise."]
     pub bytes: Option<Uint8Array>,
+}
+#[doc = " A font database."]
+#[doc = ""]
+#[doc = " A shared `usvg::fontdb::Database`, copied on the first write while shared."]
+#[napi(js_name = "Database", namespace = "fontdb")]
+pub struct FontdbDatabase {
+    inner: napi_support::Slot<std::sync::Arc<usvg::fontdb::Database>>,
 }
 #[doc = " A unique per database face ID."]
 #[doc = ""]
@@ -4985,92 +5167,6 @@ fn tiny_skia_path_segment_to_js(v: &tiny_skia::PathSegment) -> TinySkiaPathSegme
         }),
     }
 }
-impl From<UsvgColorInterpolation> for usvg::filter::ColorInterpolation {
-    fn from(v: UsvgColorInterpolation) -> Self {
-        match v {
-            UsvgColorInterpolation::SRGB => <usvg::filter::ColorInterpolation>::SRGB,
-            UsvgColorInterpolation::LinearRGB => <usvg::filter::ColorInterpolation>::LinearRGB,
-        }
-    }
-}
-impl From<usvg::filter::ColorInterpolation> for UsvgColorInterpolation {
-    fn from(v: usvg::filter::ColorInterpolation) -> Self {
-        match v {
-            <usvg::filter::ColorInterpolation>::SRGB => UsvgColorInterpolation::SRGB,
-            <usvg::filter::ColorInterpolation>::LinearRGB => UsvgColorInterpolation::LinearRGB,
-        }
-    }
-}
-impl From<UsvgEdgeMode> for usvg::filter::EdgeMode {
-    fn from(v: UsvgEdgeMode) -> Self {
-        match v {
-            UsvgEdgeMode::None => <usvg::filter::EdgeMode>::None,
-            UsvgEdgeMode::Duplicate => <usvg::filter::EdgeMode>::Duplicate,
-            UsvgEdgeMode::Wrap => <usvg::filter::EdgeMode>::Wrap,
-        }
-    }
-}
-impl From<usvg::filter::EdgeMode> for UsvgEdgeMode {
-    fn from(v: usvg::filter::EdgeMode) -> Self {
-        match v {
-            <usvg::filter::EdgeMode>::None => UsvgEdgeMode::None,
-            <usvg::filter::EdgeMode>::Duplicate => UsvgEdgeMode::Duplicate,
-            <usvg::filter::EdgeMode>::Wrap => UsvgEdgeMode::Wrap,
-        }
-    }
-}
-impl From<UsvgColorChannel> for usvg::filter::ColorChannel {
-    fn from(v: UsvgColorChannel) -> Self {
-        match v {
-            UsvgColorChannel::R => <usvg::filter::ColorChannel>::R,
-            UsvgColorChannel::G => <usvg::filter::ColorChannel>::G,
-            UsvgColorChannel::B => <usvg::filter::ColorChannel>::B,
-            UsvgColorChannel::A => <usvg::filter::ColorChannel>::A,
-        }
-    }
-}
-impl From<usvg::filter::ColorChannel> for UsvgColorChannel {
-    fn from(v: usvg::filter::ColorChannel) -> Self {
-        match v {
-            <usvg::filter::ColorChannel>::R => UsvgColorChannel::R,
-            <usvg::filter::ColorChannel>::G => UsvgColorChannel::G,
-            <usvg::filter::ColorChannel>::B => UsvgColorChannel::B,
-            <usvg::filter::ColorChannel>::A => UsvgColorChannel::A,
-        }
-    }
-}
-impl From<UsvgMorphologyOperator> for usvg::filter::MorphologyOperator {
-    fn from(v: UsvgMorphologyOperator) -> Self {
-        match v {
-            UsvgMorphologyOperator::Erode => <usvg::filter::MorphologyOperator>::Erode,
-            UsvgMorphologyOperator::Dilate => <usvg::filter::MorphologyOperator>::Dilate,
-        }
-    }
-}
-impl From<usvg::filter::MorphologyOperator> for UsvgMorphologyOperator {
-    fn from(v: usvg::filter::MorphologyOperator) -> Self {
-        match v {
-            <usvg::filter::MorphologyOperator>::Erode => UsvgMorphologyOperator::Erode,
-            <usvg::filter::MorphologyOperator>::Dilate => UsvgMorphologyOperator::Dilate,
-        }
-    }
-}
-impl From<UsvgTurbulenceKind> for usvg::filter::TurbulenceKind {
-    fn from(v: UsvgTurbulenceKind) -> Self {
-        match v {
-            UsvgTurbulenceKind::FractalNoise => <usvg::filter::TurbulenceKind>::FractalNoise,
-            UsvgTurbulenceKind::Turbulence => <usvg::filter::TurbulenceKind>::Turbulence,
-        }
-    }
-}
-impl From<usvg::filter::TurbulenceKind> for UsvgTurbulenceKind {
-    fn from(v: usvg::filter::TurbulenceKind) -> Self {
-        match v {
-            <usvg::filter::TurbulenceKind>::FractalNoise => UsvgTurbulenceKind::FractalNoise,
-            <usvg::filter::TurbulenceKind>::Turbulence => UsvgTurbulenceKind::Turbulence,
-        }
-    }
-}
 impl From<UsvgShapeRendering> for usvg::ShapeRendering {
     fn from(v: UsvgShapeRendering) -> Self {
         match v {
@@ -5174,6 +5270,22 @@ impl From<usvg::BlendMode> for UsvgBlendMode {
             <usvg::BlendMode>::Color => UsvgBlendMode::Color,
             <usvg::BlendMode>::Luminosity => UsvgBlendMode::Luminosity,
             <usvg::BlendMode>::PlusLighter => UsvgBlendMode::PlusLighter,
+        }
+    }
+}
+impl From<UsvgColorInterpolation> for usvg::ColorInterpolation {
+    fn from(v: UsvgColorInterpolation) -> Self {
+        match v {
+            UsvgColorInterpolation::SRGB => <usvg::ColorInterpolation>::SRGB,
+            UsvgColorInterpolation::LinearRGB => <usvg::ColorInterpolation>::LinearRGB,
+        }
+    }
+}
+impl From<usvg::ColorInterpolation> for UsvgColorInterpolation {
+    fn from(v: usvg::ColorInterpolation) -> Self {
+        match v {
+            <usvg::ColorInterpolation>::SRGB => UsvgColorInterpolation::SRGB,
+            <usvg::ColorInterpolation>::LinearRGB => UsvgColorInterpolation::LinearRGB,
         }
     }
 }
@@ -5469,8 +5581,8 @@ impl From<usvg::WritingMode> for UsvgWritingMode {
 }
 impl UsvgOptions<'_> {
     #[doc = " The upstream value: `Default`, with what JS provided on top."]
-    fn to_upstream(&self) -> Result<usvg::Options<'static>, String> {
-        let mut o = <usvg::Options<'static>>::default();
+    fn to_upstream(&self) -> Result<usvg::Options, String> {
+        let mut o = <usvg::Options>::default();
         if let Some(v) = &self.resources_dir {
             o.resources_dir = Some(std::path::PathBuf::from(v));
         }
@@ -5499,18 +5611,6 @@ impl UsvgOptions<'_> {
             let v = &**v;
             o.default_size = *v.__ref()?;
         }
-        if let Some(v) = &self.image_href_resolver {
-            let v = &**v;
-            o.image_href_resolver = v.resolver()?;
-        }
-        if let Some(v) = &self.font_resolver {
-            let v = &**v;
-            o.font_resolver = v.resolver()?;
-        }
-        if let Some(v) = &self.fontdb {
-            let v = &**v;
-            o.fontdb = v.__ref()?.clone();
-        }
         if let Some(v) = &self.style_sheet {
             o.style_sheet = Some(v.clone());
         }
@@ -5518,6 +5618,43 @@ impl UsvgOptions<'_> {
             o.max_depth = napi_support::int::<u32>("maxDepth", v)?;
         }
         Ok(o)
+    }
+}
+impl UsvgResolvers<'_> {
+    #[doc = " The upstream value: `Default`, with what JS provided on top, but for"]
+    #[doc = " the trait objects it borrows, which come apart, owned: `Send` when"]
+    #[doc = " each trait is, so both can cross to a worker thread."]
+    fn parts(&self) -> Result<(usvg::Resolvers<'static>, UsvgResolversOwners), String> {
+        let mut o = <usvg::Resolvers<'static>>::default();
+        if let Some(v) = &self.image_href {
+            let v = &**v;
+            o.image_href = v.resolver()?;
+        }
+        let mut font = None;
+        if let Some(v) = &self.font {
+            font = Some(match v {
+                Either::A(v) => {
+                    let v = &**v;
+                    let __p: std::sync::Arc<dyn usvg::FontResolver> = v.resolver()?;
+                    __p
+                }
+                Either::B(v) => {
+                    let v = &**v;
+                    let __p: std::sync::Arc<dyn usvg::FontResolver> = v.__ref()?.clone();
+                    __p
+                }
+            });
+        }
+        Ok((o, UsvgResolversOwners { font }))
+    }
+}
+impl UsvgResolversOwners {
+    #[doc = " `o` borrowing the trait objects held here."]
+    fn attach<'s>(&'s self, mut o: usvg::Resolvers<'s>) -> usvg::Resolvers<'s> {
+        if let Some(v) = &self.font {
+            o.font = &**v;
+        }
+        o
     }
 }
 impl UsvgWriteOptions {
@@ -5661,6 +5798,14 @@ impl UsvgRadialGradient {
         let __inner = self.inner.get("RadialGradient")?;
         Ok(UsvgSpreadMethod::from((*__inner).spread_method()))
     }
+    #[doc = " The color space stop colors are interpolated in."]
+    #[napi]
+    pub fn color_interpolation(&self) -> Result<UsvgColorInterpolation, String> {
+        let __inner = self.inner.get("RadialGradient")?;
+        Ok(UsvgColorInterpolation::from(
+            (*__inner).color_interpolation(),
+        ))
+    }
     #[doc = " A list of `stop` elements."]
     #[napi]
     pub fn stops(&self) -> Result<Vec<UsvgStop>, String> {
@@ -5727,6 +5872,14 @@ impl UsvgLinearGradient {
         let __inner = self.inner.get("LinearGradient")?;
         Ok(UsvgSpreadMethod::from((*__inner).spread_method()))
     }
+    #[doc = " The color space stop colors are interpolated in."]
+    #[napi]
+    pub fn color_interpolation(&self) -> Result<UsvgColorInterpolation, String> {
+        let __inner = self.inner.get("LinearGradient")?;
+        Ok(UsvgColorInterpolation::from(
+            (*__inner).color_interpolation(),
+        ))
+    }
     #[doc = " A list of `stop` elements."]
     #[napi]
     pub fn stops(&self) -> Result<Vec<UsvgStop>, String> {
@@ -5761,17 +5914,154 @@ impl UsvgFilter {
         let __inner = self.inner.get("Filter")?;
         Ok(TinySkiaNonZeroRect::__from((*__inner).rect()))
     }
-    #[doc = " A list of filter primitives."]
+    #[doc = " The nodes in document order."]
     #[napi]
-    pub fn primitives(&self) -> Result<Vec<UsvgPrimitive>, String> {
+    pub fn nodes(&self) -> Result<Vec<FiltraTypesNode>, String> {
         let __inner = self.inner.get("Filter")?;
         Ok({
             let __b = napi_support::Projection::of((*__inner).clone());
-            (0..__b.get().primitives().len())
-                .filter_map(|__i| __b.then(move |__s| __s.primitives().get(__i)))
-                .map(UsvgPrimitive::__proj)
+            (0..__b.get().nodes().len())
+                .filter_map(|__i| __b.then(move |__s| __s.nodes().get(__i)))
+                .map(FiltraTypesNode::__proj)
                 .collect()
         })
+    }
+}
+impl UsvgFontdbResolver {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<usvg::FontdbResolver>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __from(inner: usvg::FontdbResolver) -> Self {
+        Self::wrap(std::sync::Arc::new(inner))
+    }
+    fn __ref(&self) -> Result<&std::sync::Arc<usvg::FontdbResolver>, String> {
+        self.inner.get("FontdbResolver")
+    }
+    fn __mut(&mut self) -> Result<&mut std::sync::Arc<usvg::FontdbResolver>, String> {
+        self.inner.get_mut("FontdbResolver")
+    }
+}
+#[napi(namespace = "usvg")]
+impl UsvgFontdbResolver {
+    #[doc = " Creates a resolver whose database is created by `load` when text first"]
+    #[doc = " needs a font."]
+    #[doc = ""]
+    #[doc = " If `load` panics, every later use of the resolver panics as well."]
+    #[napi(constructor)]
+    #[allow(clippy::redundant_closure)]
+    pub fn new(load: &FontdbDatabase) -> Result<Self, String> {
+        let __load = load.__ref()?.clone();
+        let __load_v = __load;
+        let __v = napi_support::contained("FontdbResolver::new", || {
+            <usvg::FontdbResolver>::new(move || __load_v)
+        })
+        .map_err(napi_support::coded)?;
+        Ok(UsvgFontdbResolver::__from(__v))
+    }
+    #[doc = " Creates a resolver that loads the system fonts when text first needs a"]
+    #[doc = " font."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn system() -> Result<Self, String> {
+        let __v = napi_support::contained("FontdbResolver::system", <usvg::FontdbResolver>::system)
+            .map_err(napi_support::coded)?;
+        Ok(UsvgFontdbResolver::__from(__v))
+    }
+    #[doc = " Drops this instance's reference now, not at garbage collection: every"]
+    #[doc = " later call throws `Disposed`. The value lives on while another instance"]
+    #[doc = " holds it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("FontdbResolver")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+impl UsvgFontKey {
+    fn __from(inner: usvg::FontKey) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __ref(&self) -> Result<&usvg::FontKey, String> {
+        self.inner.get("FontKey")
+    }
+    fn __mut(&mut self) -> Result<&mut usvg::FontKey, String> {
+        self.inner.get_mut("FontKey")
+    }
+    fn __lease(&mut self) -> Result<napi_support::Lease<usvg::FontKey>, String> {
+        self.inner.lease("FontKey")
+    }
+}
+#[napi(namespace = "usvg")]
+impl UsvgFontKey {
+    #[doc = " Ends this instance: every later call throws `Disposed`. It holds a copy,"]
+    #[doc = " so nothing is freed: this is for uniformity."]
+    #[doc = " Throws `Leased` while an async call is using it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("FontKey")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+impl UsvgFontData {
+    #[allow(dead_code)]
+    fn wrap(inner: std::sync::Arc<usvg::FontData>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+    fn __from(inner: usvg::FontData) -> Self {
+        Self::wrap(std::sync::Arc::new(inner))
+    }
+    fn __ref(&self) -> Result<&std::sync::Arc<usvg::FontData>, String> {
+        self.inner.get("FontData")
+    }
+    fn __mut(&mut self) -> Result<&mut std::sync::Arc<usvg::FontData>, String> {
+        self.inner.get_mut("FontData")
+    }
+}
+#[napi(namespace = "usvg")]
+impl UsvgFontData {
+    #[doc = " Returns the font file."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn as_bytes(&self) -> Result<Buffer, String> {
+        let __self = self.__ref()?;
+        let __v = napi_support::contained("FontData::as_bytes", || __self.as_bytes())
+            .map_err(napi_support::coded)?;
+        Ok(__v.to_vec().into())
+    }
+    #[doc = " Drops this instance's reference now, not at garbage collection: every"]
+    #[doc = " later call throws `Disposed`. The value lives on while another instance"]
+    #[doc = " holds it."]
+    #[doc = " Also `[Symbol.dispose]` where the runtime has the symbol, for `using`."]
+    #[doc = " Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("FontData")?;
+        Ok(())
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
     }
 }
 impl From<&usvg::Tree> for UsvgTree {
@@ -5806,22 +6096,29 @@ impl UsvgTree {
     #[doc = " Can contain an SVG string or a gzip compressed data."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn from_data(data: Uint8Array, opt: Option<UsvgOptions>) -> Result<Self, String> {
+    pub fn from_data(
+        data: Uint8Array,
+        opt: Option<UsvgOptions>,
+        resolvers: Option<UsvgResolvers>,
+    ) -> Result<Self, String> {
         let __opt = opt.unwrap_or_default().to_upstream()?;
-        let __v =
-            napi_support::contained("Tree::from_data", || <usvg::Tree>::from_data(&data, &__opt))
-                .map_err(napi_support::coded)?
-                .map_err(|e| {
-                    let code = match &e {
-                        usvg::Error::NotAnUtf8Str => "NotAnUtf8Str",
-                        usvg::Error::SvgzFeatureNotEnabled => "SvgzFeatureNotEnabled",
-                        usvg::Error::MalformedGZip => "MalformedGZip",
-                        usvg::Error::ElementsLimitReached => "ElementsLimitReached",
-                        usvg::Error::InvalidSize => "InvalidSize",
-                        usvg::Error::ParsingFailed(..) => "ParsingFailed",
-                    };
-                    napi_support::thrown(code, &e)
-                })?;
+        let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
+        let __resolvers = __resolvers_w.attach(__resolvers_o);
+        let __v = napi_support::contained("Tree::from_data", || {
+            <usvg::Tree>::from_data(&data, &__opt, &__resolvers)
+        })
+        .map_err(napi_support::coded)?
+        .map_err(|e| {
+            let code = match &e {
+                usvg::Error::NotAnUtf8Str => "NotAnUtf8Str",
+                usvg::Error::SvgzFeatureNotEnabled => "SvgzFeatureNotEnabled",
+                usvg::Error::MalformedGZip => "MalformedGZip",
+                usvg::Error::ElementsLimitReached => "ElementsLimitReached",
+                usvg::Error::InvalidSize => "InvalidSize",
+                usvg::Error::ParsingFailed(..) => "ParsingFailed",
+            };
+            napi_support::thrown(code, &e)
+        })?;
         Ok(UsvgTree::__from(__v))
     }
     #[doc = " `fromData` on a worker thread. The arguments are read now, the call runs"]
@@ -5832,6 +6129,7 @@ impl UsvgTree {
     pub fn from_data_async(
         data: Uint8Array,
         #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<Unknown>,
+        #[napi(ts_arg_type = "usvg.Resolvers | undefined | null")] resolvers: Option<Unknown>,
         env: Env,
         #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
             napi_support::Signal,
@@ -5840,12 +6138,15 @@ impl UsvgTree {
         let __data = data.to_vec();
         let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromDataAsync", opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
+        let resolvers: Option<UsvgResolvers> =
+            napi_support::options(&env, "usvg.Tree.fromDataAsync", resolvers)?;
+        let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         napi_support::spawn(
             env,
             vec![],
             move || {
                 napi_support::contained("Tree::from_data", || {
-                    <usvg::Tree>::from_data(&__data, &__opt)
+                    <usvg::Tree>::from_data(&__data, &__opt, &__resolvers_w.attach(__resolvers_o))
                 })
                 .map_err(napi_support::coded)?
                 .map_err(|e| {
@@ -5869,10 +6170,16 @@ impl UsvgTree {
     #[doc = " for `<image href=\"...\" />` tags."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn from_data_nested(data: Uint8Array, opt: Option<UsvgOptions>) -> Result<Self, String> {
+    pub fn from_data_nested(
+        data: Uint8Array,
+        opt: Option<UsvgOptions>,
+        resolvers: Option<UsvgResolvers>,
+    ) -> Result<Self, String> {
         let __opt = opt.unwrap_or_default().to_upstream()?;
+        let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
+        let __resolvers = __resolvers_w.attach(__resolvers_o);
         let __v = napi_support::contained("Tree::from_data_nested", || {
-            <usvg::Tree>::from_data_nested(&data, &__opt)
+            <usvg::Tree>::from_data_nested(&data, &__opt, &__resolvers)
         })
         .map_err(napi_support::coded)?
         .map_err(|e| {
@@ -5891,10 +6198,57 @@ impl UsvgTree {
     #[doc = " Parses `Tree` from an SVG string."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn from_str(text: String, opt: Option<UsvgOptions>) -> Result<Self, String> {
+    pub fn from_str(
+        text: String,
+        opt: Option<UsvgOptions>,
+        resolvers: Option<UsvgResolvers>,
+    ) -> Result<Self, String> {
         let __opt = opt.unwrap_or_default().to_upstream()?;
-        let __v =
-            napi_support::contained("Tree::from_str", || <usvg::Tree>::from_str(&text, &__opt))
+        let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
+        let __resolvers = __resolvers_w.attach(__resolvers_o);
+        let __v = napi_support::contained("Tree::from_str", || {
+            <usvg::Tree>::from_str(&text, &__opt, &__resolvers)
+        })
+        .map_err(napi_support::coded)?
+        .map_err(|e| {
+            let code = match &e {
+                usvg::Error::NotAnUtf8Str => "NotAnUtf8Str",
+                usvg::Error::SvgzFeatureNotEnabled => "SvgzFeatureNotEnabled",
+                usvg::Error::MalformedGZip => "MalformedGZip",
+                usvg::Error::ElementsLimitReached => "ElementsLimitReached",
+                usvg::Error::InvalidSize => "InvalidSize",
+                usvg::Error::ParsingFailed(..) => "ParsingFailed",
+            };
+            napi_support::thrown(code, &e)
+        })?;
+        Ok(UsvgTree::__from(__v))
+    }
+    #[doc = " `fromStr` on a worker thread. The arguments are read now, the call runs"]
+    #[doc = " off the main thread, and the promise resolves with its result or rejects"]
+    #[doc = " as `fromStr` throws. `signal` drops the call while it is still queued."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn from_str_async(
+        text: String,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<Unknown>,
+        #[napi(ts_arg_type = "usvg.Resolvers | undefined | null")] resolvers: Option<Unknown>,
+        env: Env,
+        #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
+            napi_support::Signal,
+        >,
+    ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
+        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromStrAsync", opt)?;
+        let __opt = opt.unwrap_or_default().to_upstream()?;
+        let resolvers: Option<UsvgResolvers> =
+            napi_support::options(&env, "usvg.Tree.fromStrAsync", resolvers)?;
+        let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
+        napi_support::spawn(
+            env,
+            vec![],
+            move || {
+                napi_support::contained("Tree::from_str", || {
+                    <usvg::Tree>::from_str(&text, &__opt, &__resolvers_w.attach(__resolvers_o))
+                })
                 .map_err(napi_support::coded)?
                 .map_err(|e| {
                     let code = match &e {
@@ -5906,41 +6260,7 @@ impl UsvgTree {
                         usvg::Error::ParsingFailed(..) => "ParsingFailed",
                     };
                     napi_support::thrown(code, &e)
-                })?;
-        Ok(UsvgTree::__from(__v))
-    }
-    #[doc = " `fromStr` on a worker thread. The arguments are read now, the call runs"]
-    #[doc = " off the main thread, and the promise resolves with its result or rejects"]
-    #[doc = " as `fromStr` throws. `signal` drops the call while it is still queued."]
-    #[napi]
-    #[allow(clippy::redundant_closure)]
-    pub fn from_str_async(
-        text: String,
-        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<Unknown>,
-        env: Env,
-        #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<
-            napi_support::Signal,
-        >,
-    ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
-        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromStrAsync", opt)?;
-        let __opt = opt.unwrap_or_default().to_upstream()?;
-        napi_support::spawn(
-            env,
-            vec![],
-            move || {
-                napi_support::contained("Tree::from_str", || <usvg::Tree>::from_str(&text, &__opt))
-                    .map_err(napi_support::coded)?
-                    .map_err(|e| {
-                        let code = match &e {
-                            usvg::Error::NotAnUtf8Str => "NotAnUtf8Str",
-                            usvg::Error::SvgzFeatureNotEnabled => "SvgzFeatureNotEnabled",
-                            usvg::Error::MalformedGZip => "MalformedGZip",
-                            usvg::Error::ElementsLimitReached => "ElementsLimitReached",
-                            usvg::Error::InvalidSize => "InvalidSize",
-                            usvg::Error::ParsingFailed(..) => "ParsingFailed",
-                        };
-                        napi_support::thrown(code, &e)
-                    })
+                })
             },
             |__v| Ok(UsvgTree::__from(__v)),
             signal,
@@ -6085,14 +6405,17 @@ impl UsvgTree {
             .map_err(napi_support::coded)?;
         Ok(__v.iter().map(|x| UsvgFilter::wrap(x.clone())).collect())
     }
-    #[doc = " Returns the font database that applies to all text nodes in the tree."]
+    #[doc = " Returns the data of a font that glyphs in this tree refer to."]
+    #[doc = ""]
+    #[doc = " Fonts used by nested SVG images belong to the trees of those images."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn fontdb(&self) -> Result<FontdbDatabase, String> {
+    pub fn font(&self, key: &UsvgFontKey) -> Result<Option<UsvgFontData>, String> {
+        let __key = *key.__ref()?;
         let __self = self.__ref()?.get();
-        let __v = napi_support::contained("Tree::fontdb", || __self.fontdb())
+        let __v = napi_support::contained("Tree::font", || __self.font(__key))
             .map_err(napi_support::coded)?;
-        Ok(FontdbDatabase::wrap(std::sync::Arc::clone(__v)))
+        Ok(__v.map(|__v| UsvgFontData::__from((__v).clone())))
     }
     #[doc = " Writes `usvg::Tree` back to SVG."]
     #[napi]
@@ -7146,6 +7469,16 @@ impl UsvgMask {
             napi_support::contained("Mask::kind", || __self.kind()).map_err(napi_support::coded)?;
         Ok(UsvgMaskType::from(__v))
     }
+    #[doc = " The color space the luminance of a luminance mask is computed in."]
+    #[napi]
+    #[allow(clippy::redundant_closure)]
+    pub fn color_interpolation(&self) -> Result<UsvgColorInterpolation, String> {
+        let __self = self.__ref()?.get();
+        let __v =
+            napi_support::contained("Mask::color_interpolation", || __self.color_interpolation())
+                .map_err(napi_support::coded)?;
+        Ok(UsvgColorInterpolation::from(__v))
+    }
     #[doc = " Additional mask."]
     #[doc = ""]
     #[doc = " `mask` in SVG."]
@@ -7379,115 +7712,12 @@ fn usvg_node_from_js(o: &Object) -> Result<napi_support::Projection<usvg::Node>,
         )
     })
 }
-impl From<&usvg::filter::Blend> for UsvgBlend {
-    fn from(v: &usvg::filter::Blend) -> Self {
-        Self {
-            input1: usvg_input_to_js(v.input1()),
-            input2: usvg_input_to_js(v.input2()),
-            mode: UsvgBlendMode::from(v.mode()),
-        }
-    }
-}
 impl From<&usvg::Color> for UsvgColor {
     fn from(v: &usvg::Color) -> Self {
         Self {
             red: u32::from(v.red),
             green: u32::from(v.green),
             blue: u32::from(v.blue),
-        }
-    }
-}
-impl From<&usvg::filter::ColorMatrix> for UsvgColorMatrix {
-    fn from(v: &usvg::filter::ColorMatrix) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            kind: usvg_color_matrix_kind_to_js(v.kind()),
-        }
-    }
-}
-impl From<&usvg::filter::ComponentTransfer> for UsvgComponentTransfer {
-    fn from(v: &usvg::filter::ComponentTransfer) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            func_r: usvg_transfer_function_to_js(v.func_r()),
-            func_g: usvg_transfer_function_to_js(v.func_g()),
-            func_b: usvg_transfer_function_to_js(v.func_b()),
-            func_a: usvg_transfer_function_to_js(v.func_a()),
-        }
-    }
-}
-impl From<&usvg::filter::Composite> for UsvgComposite {
-    fn from(v: &usvg::filter::Composite) -> Self {
-        Self {
-            input1: usvg_input_to_js(v.input1()),
-            input2: usvg_input_to_js(v.input2()),
-            operator: usvg_composite_operator_to_js(&v.operator()),
-        }
-    }
-}
-impl From<&usvg::filter::ConvolveMatrix> for UsvgConvolveMatrix {
-    fn from(v: &usvg::filter::ConvolveMatrix) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            matrix: UsvgConvolveMatrixData::from(v.matrix()),
-            divisor: f64::from(v.divisor().get()),
-            bias: f64::from(v.bias()),
-            edge_mode: UsvgEdgeMode::from(v.edge_mode()),
-            preserve_alpha: v.preserve_alpha(),
-        }
-    }
-}
-impl From<&usvg::filter::ConvolveMatrixData> for UsvgConvolveMatrixData {
-    fn from(v: &usvg::filter::ConvolveMatrixData) -> Self {
-        Self {
-            target_x: v.target_x(),
-            target_y: v.target_y(),
-            columns: v.columns(),
-            rows: v.rows(),
-            data: v.data().iter().map(|v| f64::from(*v)).collect(),
-        }
-    }
-}
-impl From<&usvg::filter::DiffuseLighting> for UsvgDiffuseLighting {
-    fn from(v: &usvg::filter::DiffuseLighting) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            surface_scale: f64::from(v.surface_scale()),
-            diffuse_constant: f64::from(v.diffuse_constant()),
-            lighting_color: UsvgColor::from(&v.lighting_color()),
-            light_source: usvg_light_source_to_js(&v.light_source()),
-        }
-    }
-}
-impl From<&usvg::filter::DisplacementMap> for UsvgDisplacementMap {
-    fn from(v: &usvg::filter::DisplacementMap) -> Self {
-        Self {
-            input1: usvg_input_to_js(v.input1()),
-            input2: usvg_input_to_js(v.input2()),
-            scale: f64::from(v.scale()),
-            x_channel_selector: UsvgColorChannel::from(v.x_channel_selector()),
-            y_channel_selector: UsvgColorChannel::from(v.y_channel_selector()),
-        }
-    }
-}
-impl From<&usvg::filter::DistantLight> for UsvgDistantLight {
-    fn from(v: &usvg::filter::DistantLight) -> Self {
-        Self {
-            azimuth: f64::from(v.azimuth),
-            elevation: f64::from(v.elevation),
-        }
-    }
-}
-impl From<&usvg::filter::DropShadow> for UsvgDropShadow {
-    fn from(v: &usvg::filter::DropShadow) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            dx: f64::from(v.dx()),
-            dy: f64::from(v.dy()),
-            std_dev_x: f64::from(v.std_dev_x().get()),
-            std_dev_y: f64::from(v.std_dev_y().get()),
-            color: UsvgColor::from(&v.color()),
-            opacity: f64::from(v.opacity().get()),
         }
     }
 }
@@ -7532,14 +7762,6 @@ impl UsvgFill {
         })
     }
 }
-impl From<&usvg::filter::Flood> for UsvgFlood {
-    fn from(v: &usvg::filter::Flood) -> Self {
-        Self {
-            color: UsvgColor::from(&v.color()),
-            opacity: f64::from(v.opacity().get()),
-        }
-    }
-}
 impl From<&usvg::Font> for UsvgFont {
     fn from(v: &usvg::Font) -> Self {
         Self {
@@ -7556,50 +7778,6 @@ impl From<&usvg::FontVariation> for UsvgFontVariation {
         Self {
             tag: String::from_utf8_lossy(&v.tag.clone()).into_owned(),
             value: f64::from(v.value),
-        }
-    }
-}
-impl From<&usvg::filter::GaussianBlur> for UsvgGaussianBlur {
-    fn from(v: &usvg::filter::GaussianBlur) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            std_dev_x: f64::from(v.std_dev_x().get()),
-            std_dev_y: f64::from(v.std_dev_y().get()),
-        }
-    }
-}
-impl From<&usvg::filter::Merge> for UsvgMerge {
-    fn from(v: &usvg::filter::Merge) -> Self {
-        Self {
-            inputs: v.inputs().iter().map(usvg_input_to_js).collect(),
-        }
-    }
-}
-impl From<&usvg::filter::Morphology> for UsvgMorphology {
-    fn from(v: &usvg::filter::Morphology) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            operator: UsvgMorphologyOperator::from(v.operator()),
-            radius_x: f64::from(v.radius_x().get()),
-            radius_y: f64::from(v.radius_y().get()),
-        }
-    }
-}
-impl From<&usvg::filter::Offset> for UsvgOffset {
-    fn from(v: &usvg::filter::Offset) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            dx: f64::from(v.dx()),
-            dy: f64::from(v.dy()),
-        }
-    }
-}
-impl From<&usvg::filter::PointLight> for UsvgPointLight {
-    fn from(v: &usvg::filter::PointLight) -> Self {
-        Self {
-            x: f64::from(v.x),
-            y: f64::from(v.y),
-            z: f64::from(v.z),
         }
     }
 }
@@ -7680,61 +7858,12 @@ impl UsvgPositionedGlyph {
         })
     }
     #[napi(getter)]
-    pub fn font(&self) -> Result<FontdbID, String> {
+    pub fn font(&self) -> Result<UsvgFontKey, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
         Ok({
             let __p = __inner;
             let v = __p.get();
-            FontdbID::__from(v.font)
-        })
-    }
-}
-impl UsvgPrimitive {
-    #[allow(dead_code)]
-    fn wrap(inner: usvg::filter::Primitive) -> Self {
-        Self::__proj(napi_support::Projection::owned(inner))
-    }
-    fn __proj(inner: napi_support::Projection<usvg::filter::Primitive>) -> Self {
-        Self {
-            inner: napi_support::Slot::new(inner),
-        }
-    }
-}
-#[napi(namespace = "usvg")]
-impl UsvgPrimitive {
-    #[napi(getter)]
-    pub fn rect(&self) -> Result<TinySkiaNonZeroRect, String> {
-        let __inner = self.inner.get("Primitive")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            TinySkiaNonZeroRect::__from(v.rect())
-        })
-    }
-    #[napi(getter)]
-    pub fn color_interpolation(&self) -> Result<UsvgColorInterpolation, String> {
-        let __inner = self.inner.get("Primitive")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            UsvgColorInterpolation::from(v.color_interpolation())
-        })
-    }
-    #[napi(getter)]
-    pub fn result(&self) -> Result<String, String> {
-        let __inner = self.inner.get("Primitive")?;
-        Ok({
-            let __p = __inner;
-            let v = __p.get();
-            v.result().to_string()
-        })
-    }
-    #[napi(getter)]
-    pub fn kind(&self) -> Result<UsvgKindUnion, String> {
-        let __inner = self.inner.get("Primitive")?;
-        Ok({
-            let __p = __inner;
-            usvg_kind_to_js(__p.then(|__v| Some(__v.kind())).expect("a borrow resolves"))
+            UsvgFontKey::__from(v.font)
         })
     }
 }
@@ -7863,32 +7992,6 @@ impl UsvgSpan {
                 .clone()
                 .map(|x| UsvgPath::wrap(x.as_ref().clone()))
         })
-    }
-}
-impl From<&usvg::filter::SpecularLighting> for UsvgSpecularLighting {
-    fn from(v: &usvg::filter::SpecularLighting) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-            surface_scale: f64::from(v.surface_scale()),
-            specular_constant: f64::from(v.specular_constant()),
-            specular_exponent: f64::from(v.specular_exponent()),
-            lighting_color: UsvgColor::from(&v.lighting_color()),
-            light_source: usvg_light_source_to_js(&v.light_source()),
-        }
-    }
-}
-impl From<&usvg::filter::SpotLight> for UsvgSpotLight {
-    fn from(v: &usvg::filter::SpotLight) -> Self {
-        Self {
-            x: f64::from(v.x),
-            y: f64::from(v.y),
-            z: f64::from(v.z),
-            points_at_x: f64::from(v.points_at_x),
-            points_at_y: f64::from(v.points_at_y),
-            points_at_z: f64::from(v.points_at_z),
-            specular_exponent: f64::from(v.specular_exponent.get()),
-            limiting_cone_angle: v.limiting_cone_angle.map(f64::from),
-        }
     }
 }
 impl From<&usvg::Stop> for UsvgStop {
@@ -8133,6 +8236,15 @@ impl UsvgTextDecorationStyle {
             v.stroke().map(|x| UsvgStroke::wrap(x.clone()))
         })
     }
+    #[napi(getter)]
+    pub fn paint_order(&self) -> Result<UsvgPaintOrder, String> {
+        let __inner = self.inner.get("TextDecorationStyle")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            UsvgPaintOrder::from(v.paint_order())
+        })
+    }
 }
 impl UsvgTextSpan {
     #[allow(dead_code)]
@@ -8324,47 +8436,6 @@ impl UsvgTextSpan {
         })
     }
 }
-impl From<&usvg::filter::Tile> for UsvgTile {
-    fn from(v: &usvg::filter::Tile) -> Self {
-        Self {
-            input: usvg_input_to_js(v.input()),
-        }
-    }
-}
-impl From<&usvg::filter::Turbulence> for UsvgTurbulence {
-    fn from(v: &usvg::filter::Turbulence) -> Self {
-        Self {
-            base_frequency_x: f64::from(v.base_frequency_x().get()),
-            base_frequency_y: f64::from(v.base_frequency_y().get()),
-            num_octaves: v.num_octaves(),
-            seed: v.seed(),
-            stitch_tiles: v.stitch_tiles(),
-            kind: UsvgTurbulenceKind::from(v.kind()),
-        }
-    }
-}
-impl UsvgFilterImage {
-    #[allow(dead_code)]
-    fn wrap(inner: usvg::filter::Image) -> Self {
-        Self::__proj(napi_support::Projection::owned(inner))
-    }
-    fn __proj(inner: napi_support::Projection<usvg::filter::Image>) -> Self {
-        Self {
-            inner: napi_support::Slot::new(inner),
-        }
-    }
-}
-#[napi(namespace = "usvg")]
-impl UsvgFilterImage {
-    #[napi(getter)]
-    pub fn root(&self) -> Result<UsvgGroup, String> {
-        let __inner = self.inner.get("FilterImage")?;
-        Ok({
-            let __p = __inner;
-            UsvgGroup::__proj(__p.then(|__v| Some(__v.root())).expect("a borrow resolves"))
-        })
-    }
-}
 #[allow(dead_code)]
 fn usvg_baseline_shift_to_js(v: &usvg::BaselineShift) -> UsvgBaselineShiftUnion {
     match v {
@@ -8381,60 +8452,6 @@ fn usvg_baseline_shift_to_js(v: &usvg::BaselineShift) -> UsvgBaselineShiftUnion 
             r#type: "number".to_string(),
             value: f64::from(*v),
         }),
-    }
-}
-#[allow(dead_code)]
-fn usvg_color_matrix_kind_to_js(v: &usvg::filter::ColorMatrixKind) -> UsvgColorMatrixKindUnion {
-    match v {
-        usvg::filter::ColorMatrixKind::LuminanceToAlpha => Either4::A(UsvgColorMatrixKindPlain {
-            r#type: "luminanceToAlpha".to_string(),
-        }),
-        usvg::filter::ColorMatrixKind::Matrix(v) => Either4::B(UsvgColorMatrixKindMatrix {
-            r#type: "matrix".to_string(),
-            value: v.iter().map(|x| f64::from(*x)).collect(),
-        }),
-        usvg::filter::ColorMatrixKind::Saturate(v) => Either4::C(UsvgColorMatrixKindSaturate {
-            r#type: "saturate".to_string(),
-            value: f64::from(v.get()),
-        }),
-        usvg::filter::ColorMatrixKind::HueRotate(v) => Either4::D(UsvgColorMatrixKindHueRotate {
-            r#type: "hueRotate".to_string(),
-            value: f64::from(*v),
-        }),
-    }
-}
-#[allow(dead_code)]
-fn usvg_composite_operator_to_js(
-    v: &usvg::filter::CompositeOperator,
-) -> UsvgCompositeOperatorUnion {
-    match v {
-        usvg::filter::CompositeOperator::Over => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "over".to_string(),
-        }),
-        usvg::filter::CompositeOperator::In => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "in".to_string(),
-        }),
-        usvg::filter::CompositeOperator::Out => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "out".to_string(),
-        }),
-        usvg::filter::CompositeOperator::Atop => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "atop".to_string(),
-        }),
-        usvg::filter::CompositeOperator::Xor => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "xor".to_string(),
-        }),
-        usvg::filter::CompositeOperator::Lighter => Either::A(UsvgCompositeOperatorPlain {
-            r#type: "lighter".to_string(),
-        }),
-        usvg::filter::CompositeOperator::Arithmetic { k1, k2, k3, k4 } => {
-            Either::B(UsvgCompositeOperatorArithmetic {
-                r#type: "arithmetic".to_string(),
-                k1: f64::from(*k1),
-                k2: f64::from(*k2),
-                k3: f64::from(*k3),
-                k4: f64::from(*k4),
-            })
-        }
     }
 }
 #[allow(dead_code)]
@@ -8549,117 +8566,6 @@ fn usvg_image_kind_to_js(p: napi_support::Projection<usvg::ImageKind>) -> UsvgIm
     }
 }
 #[allow(dead_code)]
-fn usvg_input_to_js(v: &usvg::filter::Input) -> UsvgInputUnion {
-    match v {
-        usvg::filter::Input::SourceGraphic => Either::A(UsvgInputPlain {
-            r#type: "sourceGraphic".to_string(),
-        }),
-        usvg::filter::Input::SourceAlpha => Either::A(UsvgInputPlain {
-            r#type: "sourceAlpha".to_string(),
-        }),
-        usvg::filter::Input::Reference(v) => Either::B(UsvgInputReference {
-            r#type: "reference".to_string(),
-            value: v.to_string(),
-        }),
-    }
-}
-#[allow(dead_code)]
-fn usvg_kind_to_js(p: napi_support::Projection<usvg::filter::Kind>) -> UsvgKindUnion {
-    match p.get() {
-        usvg::filter::Kind::Blend(v) => Either17::A(UsvgKindBlend {
-            r#type: "blend".to_string(),
-            value: UsvgBlend::from(v),
-        }),
-        usvg::filter::Kind::ColorMatrix(v) => Either17::B(UsvgKindColorMatrix {
-            r#type: "colorMatrix".to_string(),
-            value: UsvgColorMatrix::from(v),
-        }),
-        usvg::filter::Kind::ComponentTransfer(v) => Either17::C(UsvgKindComponentTransfer {
-            r#type: "componentTransfer".to_string(),
-            value: UsvgComponentTransfer::from(v),
-        }),
-        usvg::filter::Kind::Composite(v) => Either17::D(UsvgKindComposite {
-            r#type: "composite".to_string(),
-            value: UsvgComposite::from(v),
-        }),
-        usvg::filter::Kind::ConvolveMatrix(v) => Either17::E(UsvgKindConvolveMatrix {
-            r#type: "convolveMatrix".to_string(),
-            value: UsvgConvolveMatrix::from(v),
-        }),
-        usvg::filter::Kind::DiffuseLighting(v) => Either17::F(UsvgKindDiffuseLighting {
-            r#type: "diffuseLighting".to_string(),
-            value: UsvgDiffuseLighting::from(v),
-        }),
-        usvg::filter::Kind::DisplacementMap(v) => Either17::G(UsvgKindDisplacementMap {
-            r#type: "displacementMap".to_string(),
-            value: UsvgDisplacementMap::from(v),
-        }),
-        usvg::filter::Kind::DropShadow(v) => Either17::H(UsvgKindDropShadow {
-            r#type: "dropShadow".to_string(),
-            value: UsvgDropShadow::from(v),
-        }),
-        usvg::filter::Kind::Flood(v) => Either17::I(UsvgKindFlood {
-            r#type: "flood".to_string(),
-            value: UsvgFlood::from(v),
-        }),
-        usvg::filter::Kind::GaussianBlur(v) => Either17::J(UsvgKindGaussianBlur {
-            r#type: "gaussianBlur".to_string(),
-            value: UsvgGaussianBlur::from(v),
-        }),
-        usvg::filter::Kind::Image(_) => Either17::K(UsvgKindImage {
-            r#type: "image".to_string(),
-            value: UsvgFilterImage::__proj(
-                p.then(|__e| match __e {
-                    usvg::filter::Kind::Image(__v) => Some(__v),
-                    _ => None,
-                })
-                .expect("the variant matched"),
-            ),
-        }),
-        usvg::filter::Kind::Merge(v) => Either17::L(UsvgKindMerge {
-            r#type: "merge".to_string(),
-            value: UsvgMerge::from(v),
-        }),
-        usvg::filter::Kind::Morphology(v) => Either17::M(UsvgKindMorphology {
-            r#type: "morphology".to_string(),
-            value: UsvgMorphology::from(v),
-        }),
-        usvg::filter::Kind::Offset(v) => Either17::N(UsvgKindOffset {
-            r#type: "offset".to_string(),
-            value: UsvgOffset::from(v),
-        }),
-        usvg::filter::Kind::SpecularLighting(v) => Either17::O(UsvgKindSpecularLighting {
-            r#type: "specularLighting".to_string(),
-            value: UsvgSpecularLighting::from(v),
-        }),
-        usvg::filter::Kind::Tile(v) => Either17::P(UsvgKindTile {
-            r#type: "tile".to_string(),
-            value: UsvgTile::from(v),
-        }),
-        usvg::filter::Kind::Turbulence(v) => Either17::Q(UsvgKindTurbulence {
-            r#type: "turbulence".to_string(),
-            value: UsvgTurbulence::from(v),
-        }),
-    }
-}
-#[allow(dead_code)]
-fn usvg_light_source_to_js(v: &usvg::filter::LightSource) -> UsvgLightSourceUnion {
-    match v {
-        usvg::filter::LightSource::DistantLight(v) => Either3::A(UsvgLightSourceDistantLight {
-            r#type: "distantLight".to_string(),
-            value: UsvgDistantLight::from(v),
-        }),
-        usvg::filter::LightSource::PointLight(v) => Either3::B(UsvgLightSourcePointLight {
-            r#type: "pointLight".to_string(),
-            value: UsvgPointLight::from(v),
-        }),
-        usvg::filter::LightSource::SpotLight(v) => Either3::C(UsvgLightSourceSpotLight {
-            r#type: "spotLight".to_string(),
-            value: UsvgSpotLight::from(v),
-        }),
-    }
-}
-#[allow(dead_code)]
 fn usvg_paint_to_js(v: &usvg::Paint) -> UsvgPaintUnion {
     match v {
         usvg::Paint::Color(v) => Either4::A(UsvgPaintColor {
@@ -8692,32 +8598,889 @@ fn usvg_text_flow_to_js(v: &usvg::TextFlow) -> UsvgTextFlowUnion {
         }),
     }
 }
+impl From<FiltraTypesColorInterpolation> for usvg::filtra_types::ColorInterpolation {
+    fn from(v: FiltraTypesColorInterpolation) -> Self {
+        match v {
+            FiltraTypesColorInterpolation::Auto => <usvg::filtra_types::ColorInterpolation>::Auto,
+            FiltraTypesColorInterpolation::Srgb => <usvg::filtra_types::ColorInterpolation>::Srgb,
+            FiltraTypesColorInterpolation::LinearRgb => {
+                <usvg::filtra_types::ColorInterpolation>::LinearRgb
+            }
+        }
+    }
+}
+impl From<usvg::filtra_types::ColorInterpolation> for FiltraTypesColorInterpolation {
+    fn from(v: usvg::filtra_types::ColorInterpolation) -> Self {
+        match v {
+            <usvg::filtra_types::ColorInterpolation>::Auto => FiltraTypesColorInterpolation::Auto,
+            <usvg::filtra_types::ColorInterpolation>::Srgb => FiltraTypesColorInterpolation::Srgb,
+            <usvg::filtra_types::ColorInterpolation>::LinearRgb => {
+                FiltraTypesColorInterpolation::LinearRgb
+            }
+        }
+    }
+}
+impl From<FiltraTypesBlendMode> for usvg::filtra_types::BlendMode {
+    fn from(v: FiltraTypesBlendMode) -> Self {
+        match v {
+            FiltraTypesBlendMode::Normal => <usvg::filtra_types::BlendMode>::Normal,
+            FiltraTypesBlendMode::Multiply => <usvg::filtra_types::BlendMode>::Multiply,
+            FiltraTypesBlendMode::Screen => <usvg::filtra_types::BlendMode>::Screen,
+            FiltraTypesBlendMode::Overlay => <usvg::filtra_types::BlendMode>::Overlay,
+            FiltraTypesBlendMode::Darken => <usvg::filtra_types::BlendMode>::Darken,
+            FiltraTypesBlendMode::Lighten => <usvg::filtra_types::BlendMode>::Lighten,
+            FiltraTypesBlendMode::ColorDodge => <usvg::filtra_types::BlendMode>::ColorDodge,
+            FiltraTypesBlendMode::ColorBurn => <usvg::filtra_types::BlendMode>::ColorBurn,
+            FiltraTypesBlendMode::HardLight => <usvg::filtra_types::BlendMode>::HardLight,
+            FiltraTypesBlendMode::SoftLight => <usvg::filtra_types::BlendMode>::SoftLight,
+            FiltraTypesBlendMode::Difference => <usvg::filtra_types::BlendMode>::Difference,
+            FiltraTypesBlendMode::Exclusion => <usvg::filtra_types::BlendMode>::Exclusion,
+            FiltraTypesBlendMode::Hue => <usvg::filtra_types::BlendMode>::Hue,
+            FiltraTypesBlendMode::Saturation => <usvg::filtra_types::BlendMode>::Saturation,
+            FiltraTypesBlendMode::Color => <usvg::filtra_types::BlendMode>::Color,
+            FiltraTypesBlendMode::Luminosity => <usvg::filtra_types::BlendMode>::Luminosity,
+        }
+    }
+}
+impl From<usvg::filtra_types::BlendMode> for FiltraTypesBlendMode {
+    fn from(v: usvg::filtra_types::BlendMode) -> Self {
+        match v {
+            <usvg::filtra_types::BlendMode>::Normal => FiltraTypesBlendMode::Normal,
+            <usvg::filtra_types::BlendMode>::Multiply => FiltraTypesBlendMode::Multiply,
+            <usvg::filtra_types::BlendMode>::Screen => FiltraTypesBlendMode::Screen,
+            <usvg::filtra_types::BlendMode>::Overlay => FiltraTypesBlendMode::Overlay,
+            <usvg::filtra_types::BlendMode>::Darken => FiltraTypesBlendMode::Darken,
+            <usvg::filtra_types::BlendMode>::Lighten => FiltraTypesBlendMode::Lighten,
+            <usvg::filtra_types::BlendMode>::ColorDodge => FiltraTypesBlendMode::ColorDodge,
+            <usvg::filtra_types::BlendMode>::ColorBurn => FiltraTypesBlendMode::ColorBurn,
+            <usvg::filtra_types::BlendMode>::HardLight => FiltraTypesBlendMode::HardLight,
+            <usvg::filtra_types::BlendMode>::SoftLight => FiltraTypesBlendMode::SoftLight,
+            <usvg::filtra_types::BlendMode>::Difference => FiltraTypesBlendMode::Difference,
+            <usvg::filtra_types::BlendMode>::Exclusion => FiltraTypesBlendMode::Exclusion,
+            <usvg::filtra_types::BlendMode>::Hue => FiltraTypesBlendMode::Hue,
+            <usvg::filtra_types::BlendMode>::Saturation => FiltraTypesBlendMode::Saturation,
+            <usvg::filtra_types::BlendMode>::Color => FiltraTypesBlendMode::Color,
+            <usvg::filtra_types::BlendMode>::Luminosity => FiltraTypesBlendMode::Luminosity,
+        }
+    }
+}
+impl From<FiltraTypesColorChannel> for usvg::filtra_types::ColorChannel {
+    fn from(v: FiltraTypesColorChannel) -> Self {
+        match v {
+            FiltraTypesColorChannel::R => <usvg::filtra_types::ColorChannel>::R,
+            FiltraTypesColorChannel::G => <usvg::filtra_types::ColorChannel>::G,
+            FiltraTypesColorChannel::B => <usvg::filtra_types::ColorChannel>::B,
+            FiltraTypesColorChannel::A => <usvg::filtra_types::ColorChannel>::A,
+        }
+    }
+}
+impl From<usvg::filtra_types::ColorChannel> for FiltraTypesColorChannel {
+    fn from(v: usvg::filtra_types::ColorChannel) -> Self {
+        match v {
+            <usvg::filtra_types::ColorChannel>::R => FiltraTypesColorChannel::R,
+            <usvg::filtra_types::ColorChannel>::G => FiltraTypesColorChannel::G,
+            <usvg::filtra_types::ColorChannel>::B => FiltraTypesColorChannel::B,
+            <usvg::filtra_types::ColorChannel>::A => FiltraTypesColorChannel::A,
+        }
+    }
+}
+impl From<FiltraTypesEdgeMode> for usvg::filtra_types::EdgeMode {
+    fn from(v: FiltraTypesEdgeMode) -> Self {
+        match v {
+            FiltraTypesEdgeMode::Duplicate => <usvg::filtra_types::EdgeMode>::Duplicate,
+            FiltraTypesEdgeMode::Wrap => <usvg::filtra_types::EdgeMode>::Wrap,
+            FiltraTypesEdgeMode::Mirror => <usvg::filtra_types::EdgeMode>::Mirror,
+            FiltraTypesEdgeMode::None => <usvg::filtra_types::EdgeMode>::None,
+        }
+    }
+}
+impl From<usvg::filtra_types::EdgeMode> for FiltraTypesEdgeMode {
+    fn from(v: usvg::filtra_types::EdgeMode) -> Self {
+        match v {
+            <usvg::filtra_types::EdgeMode>::Duplicate => FiltraTypesEdgeMode::Duplicate,
+            <usvg::filtra_types::EdgeMode>::Wrap => FiltraTypesEdgeMode::Wrap,
+            <usvg::filtra_types::EdgeMode>::Mirror => FiltraTypesEdgeMode::Mirror,
+            <usvg::filtra_types::EdgeMode>::None => FiltraTypesEdgeMode::None,
+        }
+    }
+}
+impl From<FiltraTypesMorphologyOperator> for usvg::filtra_types::MorphologyOperator {
+    fn from(v: FiltraTypesMorphologyOperator) -> Self {
+        match v {
+            FiltraTypesMorphologyOperator::Erode => <usvg::filtra_types::MorphologyOperator>::Erode,
+            FiltraTypesMorphologyOperator::Dilate => {
+                <usvg::filtra_types::MorphologyOperator>::Dilate
+            }
+        }
+    }
+}
+impl From<usvg::filtra_types::MorphologyOperator> for FiltraTypesMorphologyOperator {
+    fn from(v: usvg::filtra_types::MorphologyOperator) -> Self {
+        match v {
+            <usvg::filtra_types::MorphologyOperator>::Erode => FiltraTypesMorphologyOperator::Erode,
+            <usvg::filtra_types::MorphologyOperator>::Dilate => {
+                FiltraTypesMorphologyOperator::Dilate
+            }
+        }
+    }
+}
+impl From<FiltraTypesTurbulenceType> for usvg::filtra_types::TurbulenceType {
+    fn from(v: FiltraTypesTurbulenceType) -> Self {
+        match v {
+            FiltraTypesTurbulenceType::FractalNoise => {
+                <usvg::filtra_types::TurbulenceType>::FractalNoise
+            }
+            FiltraTypesTurbulenceType::Turbulence => {
+                <usvg::filtra_types::TurbulenceType>::Turbulence
+            }
+        }
+    }
+}
+impl From<usvg::filtra_types::TurbulenceType> for FiltraTypesTurbulenceType {
+    fn from(v: usvg::filtra_types::TurbulenceType) -> Self {
+        match v {
+            <usvg::filtra_types::TurbulenceType>::FractalNoise => {
+                FiltraTypesTurbulenceType::FractalNoise
+            }
+            <usvg::filtra_types::TurbulenceType>::Turbulence => {
+                FiltraTypesTurbulenceType::Turbulence
+            }
+        }
+    }
+}
+impl From<&usvg::filtra_types::Blend> for FiltraTypesBlend {
+    fn from(v: &usvg::filtra_types::Blend) -> Self {
+        Self {
+            mode: FiltraTypesBlendMode::from(v.mode),
+            no_composite: v.no_composite,
+        }
+    }
+}
+impl From<&usvg::filtra_types::ComponentTransfer> for FiltraTypesComponentTransfer {
+    fn from(v: &usvg::filtra_types::ComponentTransfer) -> Self {
+        Self {
+            red: filtra_types_transfer_function_to_js(&v.red.clone()),
+            green: filtra_types_transfer_function_to_js(&v.green.clone()),
+            blue: filtra_types_transfer_function_to_js(&v.blue.clone()),
+            alpha: filtra_types_transfer_function_to_js(&v.alpha.clone()),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Composite> for FiltraTypesComposite {
+    fn from(v: &usvg::filtra_types::Composite) -> Self {
+        Self {
+            operator: filtra_types_composite_operator_to_js(&v.operator.clone()),
+        }
+    }
+}
+impl FiltraTypesConvolveMatrix {
+    #[allow(dead_code)]
+    fn wrap(inner: usvg::filtra_types::ConvolveMatrix) -> Self {
+        Self::__proj(napi_support::Projection::owned(inner))
+    }
+    fn __proj(inner: napi_support::Projection<usvg::filtra_types::ConvolveMatrix>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesConvolveMatrix {
+    #[napi(getter)]
+    pub fn order_x(&self) -> Result<u32, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.order_x
+        })
+    }
+    #[napi(getter)]
+    pub fn order_y(&self) -> Result<u32, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.order_y
+        })
+    }
+    #[napi(getter)]
+    pub fn kernel(&self) -> Result<Vec<f64>, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.kernel.clone().iter().map(|v| f64::from(*v)).collect()
+        })
+    }
+    #[napi(getter)]
+    pub fn divisor(&self) -> Result<Option<f64>, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.divisor.map(f64::from)
+        })
+    }
+    #[napi(getter)]
+    pub fn bias(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.bias)
+        })
+    }
+    #[napi(getter)]
+    pub fn edge_mode(&self) -> Result<FiltraTypesEdgeMode, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            FiltraTypesEdgeMode::from(v.edge_mode)
+        })
+    }
+    #[napi(getter)]
+    pub fn preserve_alpha(&self) -> Result<bool, String> {
+        let __inner = self.inner.get("ConvolveMatrix")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.preserve_alpha
+        })
+    }
+}
+impl FiltraTypesDiffuseLighting {
+    #[allow(dead_code)]
+    fn wrap(inner: usvg::filtra_types::DiffuseLighting) -> Self {
+        Self::__proj(napi_support::Projection::owned(inner))
+    }
+    fn __proj(inner: napi_support::Projection<usvg::filtra_types::DiffuseLighting>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesDiffuseLighting {
+    #[napi(getter)]
+    pub fn surface_scale(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("DiffuseLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.surface_scale)
+        })
+    }
+    #[napi(getter)]
+    pub fn diffuse_constant(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("DiffuseLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.diffuse_constant)
+        })
+    }
+    #[napi(getter)]
+    pub fn lighting_color(&self) -> Result<FiltraTypesColor, String> {
+        let __inner = self.inner.get("DiffuseLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            FiltraTypesColor::from(&v.lighting_color.clone())
+        })
+    }
+    #[napi(getter)]
+    pub fn light_source(&self) -> Result<FiltraTypesLightSourceUnion, String> {
+        let __inner = self.inner.get("DiffuseLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            filtra_types_light_source_to_js(&v.light_source.clone())
+        })
+    }
+}
+impl From<&usvg::filtra_types::DisplacementMap> for FiltraTypesDisplacementMap {
+    fn from(v: &usvg::filtra_types::DisplacementMap) -> Self {
+        Self {
+            scale: f64::from(v.scale),
+            x_channel: FiltraTypesColorChannel::from(v.x_channel),
+            y_channel: FiltraTypesColorChannel::from(v.y_channel),
+        }
+    }
+}
+impl From<&usvg::filtra_types::DistantLight> for FiltraTypesDistantLight {
+    fn from(v: &usvg::filtra_types::DistantLight) -> Self {
+        Self {
+            azimuth: f64::from(v.azimuth),
+            elevation: f64::from(v.elevation),
+        }
+    }
+}
+impl From<&usvg::filtra_types::DropShadow> for FiltraTypesDropShadow {
+    fn from(v: &usvg::filtra_types::DropShadow) -> Self {
+        Self {
+            dx: f64::from(v.dx),
+            dy: f64::from(v.dy),
+            std_dev_x: f64::from(v.std_dev_x),
+            std_dev_y: f64::from(v.std_dev_y),
+            color: FiltraTypesColor::from(&v.color.clone()),
+            opacity: f64::from(v.opacity),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Flood> for FiltraTypesFlood {
+    fn from(v: &usvg::filtra_types::Flood) -> Self {
+        Self {
+            color: FiltraTypesColor::from(&v.color.clone()),
+            opacity: f64::from(v.opacity),
+        }
+    }
+}
+impl From<&usvg::filtra_types::GaussianBlur> for FiltraTypesGaussianBlur {
+    fn from(v: &usvg::filtra_types::GaussianBlur) -> Self {
+        Self {
+            std_dev_x: f64::from(v.std_dev_x),
+            std_dev_y: f64::from(v.std_dev_y),
+            edge_mode: FiltraTypesEdgeMode::from(v.edge_mode),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Morphology> for FiltraTypesMorphology {
+    fn from(v: &usvg::filtra_types::Morphology) -> Self {
+        Self {
+            operator: FiltraTypesMorphologyOperator::from(v.operator),
+            radius_x: f64::from(v.radius_x),
+            radius_y: f64::from(v.radius_y),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Offset> for FiltraTypesOffset {
+    fn from(v: &usvg::filtra_types::Offset) -> Self {
+        Self {
+            dx: f64::from(v.dx),
+            dy: f64::from(v.dy),
+        }
+    }
+}
+impl From<&usvg::filtra_types::PointLight> for FiltraTypesPointLight {
+    fn from(v: &usvg::filtra_types::PointLight) -> Self {
+        Self {
+            x: f64::from(v.x),
+            y: f64::from(v.y),
+            z: f64::from(v.z),
+        }
+    }
+}
+impl FiltraTypesSpecularLighting {
+    #[allow(dead_code)]
+    fn wrap(inner: usvg::filtra_types::SpecularLighting) -> Self {
+        Self::__proj(napi_support::Projection::owned(inner))
+    }
+    fn __proj(inner: napi_support::Projection<usvg::filtra_types::SpecularLighting>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesSpecularLighting {
+    #[napi(getter)]
+    pub fn surface_scale(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.surface_scale)
+        })
+    }
+    #[napi(getter)]
+    pub fn specular_constant(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.specular_constant)
+        })
+    }
+    #[napi(getter)]
+    pub fn specular_exponent(&self) -> Result<f64, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            f64::from(v.specular_exponent)
+        })
+    }
+    #[napi(getter)]
+    pub fn lighting_color(&self) -> Result<FiltraTypesColor, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            FiltraTypesColor::from(&v.lighting_color.clone())
+        })
+    }
+    #[napi(getter)]
+    pub fn light_source(&self) -> Result<FiltraTypesLightSourceUnion, String> {
+        let __inner = self.inner.get("SpecularLighting")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            filtra_types_light_source_to_js(&v.light_source.clone())
+        })
+    }
+}
+impl From<&usvg::filtra_types::SpotLight> for FiltraTypesSpotLight {
+    fn from(v: &usvg::filtra_types::SpotLight) -> Self {
+        Self {
+            x: f64::from(v.x),
+            y: f64::from(v.y),
+            z: f64::from(v.z),
+            points_at_x: f64::from(v.points_at_x),
+            points_at_y: f64::from(v.points_at_y),
+            points_at_z: f64::from(v.points_at_z),
+            specular_exponent: f64::from(v.specular_exponent),
+            limiting_cone_angle: v.limiting_cone_angle.map(f64::from),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Subregion> for FiltraTypesSubregion {
+    fn from(v: &usvg::filtra_types::Subregion) -> Self {
+        Self {
+            x: v.x.map(f64::from),
+            y: v.y.map(f64::from),
+            width: v.width.map(f64::from),
+            height: v.height.map(f64::from),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Turbulence> for FiltraTypesTurbulence {
+    fn from(v: &usvg::filtra_types::Turbulence) -> Self {
+        Self {
+            base_frequency_x: f64::from(v.base_frequency_x),
+            base_frequency_y: f64::from(v.base_frequency_y),
+            num_octaves: v.num_octaves,
+            seed: f64::from(v.seed),
+            stitch_tiles: v.stitch_tiles,
+            kind: FiltraTypesTurbulenceType::from(v.kind),
+        }
+    }
+}
+impl From<&usvg::filtra_types::Color> for FiltraTypesColor {
+    fn from(v: &usvg::filtra_types::Color) -> Self {
+        Self {
+            r: f64::from(v.r),
+            g: f64::from(v.g),
+            b: f64::from(v.b),
+            a: f64::from(v.a),
+        }
+    }
+}
+impl FiltraTypesNode {
+    #[allow(dead_code)]
+    fn wrap(inner: usvg::filtra_types::Node<usvg::Group>) -> Self {
+        Self::__proj(napi_support::Projection::owned(inner))
+    }
+    fn __proj(inner: napi_support::Projection<usvg::filtra_types::Node<usvg::Group>>) -> Self {
+        Self {
+            inner: napi_support::Slot::new(inner),
+        }
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesNode {
+    #[napi(getter)]
+    pub fn primitive(&self) -> Result<FiltraTypesPrimitiveUnion, String> {
+        let __inner = self.inner.get("Node")?;
+        Ok({
+            let __p = __inner;
+            filtra_types_primitive_to_js(
+                __p.then(|__v| Some(&__v.primitive))
+                    .expect("a borrow resolves"),
+            )
+        })
+    }
+    #[napi(getter)]
+    pub fn inputs(&self) -> Result<Vec<FiltraTypesInputUnion>, String> {
+        let __inner = self.inner.get("Node")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            v.inputs
+                .clone()
+                .iter()
+                .map(filtra_types_input_to_js)
+                .collect()
+        })
+    }
+    #[napi(getter)]
+    pub fn subregion(&self) -> Result<FiltraTypesSubregion, String> {
+        let __inner = self.inner.get("Node")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            FiltraTypesSubregion::from(&v.subregion.clone())
+        })
+    }
+    #[napi(getter)]
+    pub fn color_interpolation(&self) -> Result<FiltraTypesColorInterpolation, String> {
+        let __inner = self.inner.get("Node")?;
+        Ok({
+            let __p = __inner;
+            let v = __p.get();
+            FiltraTypesColorInterpolation::from(v.color_interpolation)
+        })
+    }
+}
 #[allow(dead_code)]
-fn usvg_transfer_function_to_js(v: &usvg::filter::TransferFunction) -> UsvgTransferFunctionUnion {
+fn filtra_types_color_matrix_to_js(
+    v: &usvg::filtra_types::ColorMatrix,
+) -> FiltraTypesColorMatrixUnion {
     match v {
-        usvg::filter::TransferFunction::Identity => Either5::A(UsvgTransferFunctionPlain {
-            r#type: "identity".to_string(),
-        }),
-        usvg::filter::TransferFunction::Table(v) => Either5::B(UsvgTransferFunctionTable {
-            r#type: "table".to_string(),
+        usvg::filtra_types::ColorMatrix::LuminanceToAlpha => {
+            Either4::A(FiltraTypesColorMatrixPlain {
+                r#type: "luminanceToAlpha".to_string(),
+            })
+        }
+        usvg::filtra_types::ColorMatrix::Matrix(v) => Either4::B(FiltraTypesColorMatrixMatrix {
+            r#type: "matrix".to_string(),
             value: v.iter().map(|x| f64::from(*x)).collect(),
         }),
-        usvg::filter::TransferFunction::Discrete(v) => Either5::C(UsvgTransferFunctionDiscrete {
-            r#type: "discrete".to_string(),
-            value: v.iter().map(|x| f64::from(*x)).collect(),
+        usvg::filtra_types::ColorMatrix::Saturate(v) => {
+            Either4::C(FiltraTypesColorMatrixSaturate {
+                r#type: "saturate".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::ColorMatrix::HueRotate(v) => {
+            Either4::D(FiltraTypesColorMatrixHueRotate {
+                r#type: "hueRotate".to_string(),
+                value: f64::from(*v),
+            })
+        }
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_composite_operator_to_js(
+    v: &usvg::filtra_types::CompositeOperator,
+) -> FiltraTypesCompositeOperatorUnion {
+    match v {
+        usvg::filtra_types::CompositeOperator::Over => {
+            Either::A(FiltraTypesCompositeOperatorPlain {
+                r#type: "over".to_string(),
+            })
+        }
+        usvg::filtra_types::CompositeOperator::In => Either::A(FiltraTypesCompositeOperatorPlain {
+            r#type: "in".to_string(),
         }),
-        usvg::filter::TransferFunction::Linear { slope, intercept } => {
-            Either5::D(UsvgTransferFunctionLinear {
+        usvg::filtra_types::CompositeOperator::Out => {
+            Either::A(FiltraTypesCompositeOperatorPlain {
+                r#type: "out".to_string(),
+            })
+        }
+        usvg::filtra_types::CompositeOperator::Atop => {
+            Either::A(FiltraTypesCompositeOperatorPlain {
+                r#type: "atop".to_string(),
+            })
+        }
+        usvg::filtra_types::CompositeOperator::Xor => {
+            Either::A(FiltraTypesCompositeOperatorPlain {
+                r#type: "xor".to_string(),
+            })
+        }
+        usvg::filtra_types::CompositeOperator::Lighter => {
+            Either::A(FiltraTypesCompositeOperatorPlain {
+                r#type: "lighter".to_string(),
+            })
+        }
+        usvg::filtra_types::CompositeOperator::Arithmetic { k1, k2, k3, k4 } => {
+            Either::B(FiltraTypesCompositeOperatorArithmetic {
+                r#type: "arithmetic".to_string(),
+                k1: f64::from(*k1),
+                k2: f64::from(*k2),
+                k3: f64::from(*k3),
+                k4: f64::from(*k4),
+            })
+        }
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_filter_function_to_js(
+    v: &usvg::filtra_types::FilterFunction,
+) -> FiltraTypesFilterFunctionUnion {
+    match v {
+        usvg::filtra_types::FilterFunction::Blur(v) => Either10::A(FiltraTypesFilterFunctionBlur {
+            r#type: "blur".to_string(),
+            value: f64::from(*v),
+        }),
+        usvg::filtra_types::FilterFunction::Brightness(v) => {
+            Either10::B(FiltraTypesFilterFunctionBrightness {
+                r#type: "brightness".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::Contrast(v) => {
+            Either10::C(FiltraTypesFilterFunctionContrast {
+                r#type: "contrast".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::DropShadow {
+            dx,
+            dy,
+            std_dev,
+            color,
+        } => Either10::D(FiltraTypesFilterFunctionDropShadow {
+            r#type: "dropShadow".to_string(),
+            dx: f64::from(*dx),
+            dy: f64::from(*dy),
+            std_dev: f64::from(*std_dev),
+            color: FiltraTypesColor::from(color),
+        }),
+        usvg::filtra_types::FilterFunction::Grayscale(v) => {
+            Either10::E(FiltraTypesFilterFunctionGrayscale {
+                r#type: "grayscale".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::HueRotate(v) => {
+            Either10::F(FiltraTypesFilterFunctionHueRotate {
+                r#type: "hueRotate".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::Invert(v) => {
+            Either10::G(FiltraTypesFilterFunctionInvert {
+                r#type: "invert".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::Opacity(v) => {
+            Either10::H(FiltraTypesFilterFunctionOpacity {
+                r#type: "opacity".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::Saturate(v) => {
+            Either10::I(FiltraTypesFilterFunctionSaturate {
+                r#type: "saturate".to_string(),
+                value: f64::from(*v),
+            })
+        }
+        usvg::filtra_types::FilterFunction::Sepia(v) => {
+            Either10::J(FiltraTypesFilterFunctionSepia {
+                r#type: "sepia".to_string(),
+                value: f64::from(*v),
+            })
+        }
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_input_to_js(v: &usvg::filtra_types::Input) -> FiltraTypesInputUnion {
+    match v {
+        usvg::filtra_types::Input::SourceGraphic => Either::A(FiltraTypesInputPlain {
+            r#type: "sourceGraphic".to_string(),
+        }),
+        usvg::filtra_types::Input::SourceAlpha => Either::A(FiltraTypesInputPlain {
+            r#type: "sourceAlpha".to_string(),
+        }),
+        usvg::filtra_types::Input::Result(v) => Either::B(FiltraTypesInputResult {
+            r#type: "result".to_string(),
+            value: u32::try_from(*v).unwrap_or(u32::MAX),
+        }),
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_light_source_to_js(
+    v: &usvg::filtra_types::LightSource,
+) -> FiltraTypesLightSourceUnion {
+    match v {
+        usvg::filtra_types::LightSource::Distant(v) => Either3::A(FiltraTypesLightSourceDistant {
+            r#type: "distant".to_string(),
+            value: FiltraTypesDistantLight::from(v),
+        }),
+        usvg::filtra_types::LightSource::Point(v) => Either3::B(FiltraTypesLightSourcePoint {
+            r#type: "point".to_string(),
+            value: FiltraTypesPointLight::from(v),
+        }),
+        usvg::filtra_types::LightSource::Spot(v) => Either3::C(FiltraTypesLightSourceSpot {
+            r#type: "spot".to_string(),
+            value: FiltraTypesSpotLight::from(v),
+        }),
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_primitive_to_js(
+    p: napi_support::Projection<usvg::filtra_types::Primitive<usvg::Group>>,
+) -> FiltraTypesPrimitiveUnion {
+    match p.get() {
+        usvg::filtra_types::Primitive::<usvg::Group>::Blend(v) => {
+            Either17::A(FiltraTypesPrimitiveBlend {
+                r#type: "blend".to_string(),
+                value: FiltraTypesBlend::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::ColorMatrix(v) => {
+            Either17::B(FiltraTypesPrimitiveColorMatrix {
+                r#type: "colorMatrix".to_string(),
+                value: filtra_types_color_matrix_to_js(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::ComponentTransfer(v) => {
+            Either17::C(FiltraTypesPrimitiveComponentTransfer {
+                r#type: "componentTransfer".to_string(),
+                value: FiltraTypesComponentTransfer::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Composite(v) => {
+            Either17::D(FiltraTypesPrimitiveComposite {
+                r#type: "composite".to_string(),
+                value: FiltraTypesComposite::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::ConvolveMatrix(_) => {
+            Either17::E(FiltraTypesPrimitiveConvolveMatrix {
+                r#type: "convolveMatrix".to_string(),
+                value: FiltraTypesConvolveMatrix::__proj(
+                    p.then(|__e| match __e {
+                        usvg::filtra_types::Primitive::<usvg::Group>::ConvolveMatrix(__v) => {
+                            Some(__v)
+                        }
+                        _ => None,
+                    })
+                    .expect("the variant matched"),
+                ),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::DiffuseLighting(_) => {
+            Either17::F(FiltraTypesPrimitiveDiffuseLighting {
+                r#type: "diffuseLighting".to_string(),
+                value: FiltraTypesDiffuseLighting::__proj(
+                    p.then(|__e| match __e {
+                        usvg::filtra_types::Primitive::<usvg::Group>::DiffuseLighting(__v) => {
+                            Some(__v)
+                        }
+                        _ => None,
+                    })
+                    .expect("the variant matched"),
+                ),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::DisplacementMap(v) => {
+            Either17::G(FiltraTypesPrimitiveDisplacementMap {
+                r#type: "displacementMap".to_string(),
+                value: FiltraTypesDisplacementMap::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::DropShadow(v) => {
+            Either17::H(FiltraTypesPrimitiveDropShadow {
+                r#type: "dropShadow".to_string(),
+                value: FiltraTypesDropShadow::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Flood(v) => {
+            Either17::I(FiltraTypesPrimitiveFlood {
+                r#type: "flood".to_string(),
+                value: FiltraTypesFlood::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::GaussianBlur(v) => {
+            Either17::J(FiltraTypesPrimitiveGaussianBlur {
+                r#type: "gaussianBlur".to_string(),
+                value: FiltraTypesGaussianBlur::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Image(_) => {
+            Either17::K(FiltraTypesPrimitiveImage {
+                r#type: "image".to_string(),
+                value: UsvgGroup::__proj(
+                    p.then(|__e| match __e {
+                        usvg::filtra_types::Primitive::<usvg::Group>::Image(__v) => Some(__v),
+                        _ => None,
+                    })
+                    .expect("the variant matched"),
+                ),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Merge(_) => {
+            Either17::L(FiltraTypesPrimitiveMerge {
+                r#type: "merge".to_string(),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Morphology(v) => {
+            Either17::M(FiltraTypesPrimitiveMorphology {
+                r#type: "morphology".to_string(),
+                value: FiltraTypesMorphology::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Offset(v) => {
+            Either17::N(FiltraTypesPrimitiveOffset {
+                r#type: "offset".to_string(),
+                value: FiltraTypesOffset::from(v),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::SpecularLighting(_) => {
+            Either17::O(FiltraTypesPrimitiveSpecularLighting {
+                r#type: "specularLighting".to_string(),
+                value: FiltraTypesSpecularLighting::__proj(
+                    p.then(|__e| match __e {
+                        usvg::filtra_types::Primitive::<usvg::Group>::SpecularLighting(__v) => {
+                            Some(__v)
+                        }
+                        _ => None,
+                    })
+                    .expect("the variant matched"),
+                ),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Tile(_) => {
+            Either17::P(FiltraTypesPrimitiveTile {
+                r#type: "tile".to_string(),
+            })
+        }
+        usvg::filtra_types::Primitive::<usvg::Group>::Turbulence(v) => {
+            Either17::Q(FiltraTypesPrimitiveTurbulence {
+                r#type: "turbulence".to_string(),
+                value: FiltraTypesTurbulence::from(v),
+            })
+        }
+    }
+}
+#[allow(dead_code)]
+fn filtra_types_transfer_function_to_js(
+    v: &usvg::filtra_types::TransferFunction,
+) -> FiltraTypesTransferFunctionUnion {
+    match v {
+        usvg::filtra_types::TransferFunction::Identity => {
+            Either5::A(FiltraTypesTransferFunctionPlain {
+                r#type: "identity".to_string(),
+            })
+        }
+        usvg::filtra_types::TransferFunction::Table(v) => {
+            Either5::B(FiltraTypesTransferFunctionTable {
+                r#type: "table".to_string(),
+                value: v.iter().map(|x| f64::from(*x)).collect(),
+            })
+        }
+        usvg::filtra_types::TransferFunction::Discrete(v) => {
+            Either5::C(FiltraTypesTransferFunctionDiscrete {
+                r#type: "discrete".to_string(),
+                value: v.iter().map(|x| f64::from(*x)).collect(),
+            })
+        }
+        usvg::filtra_types::TransferFunction::Linear { slope, intercept } => {
+            Either5::D(FiltraTypesTransferFunctionLinear {
                 r#type: "linear".to_string(),
                 slope: f64::from(*slope),
                 intercept: f64::from(*intercept),
             })
         }
-        usvg::filter::TransferFunction::Gamma {
+        usvg::filtra_types::TransferFunction::Gamma {
             amplitude,
             exponent,
             offset,
-        } => Either5::E(UsvgTransferFunctionGamma {
+        } => Either5::E(FiltraTypesTransferFunctionGamma {
             r#type: "gamma".to_string(),
             amplitude: f64::from(*amplitude),
             exponent: f64::from(*exponent),
@@ -10220,21 +10983,6 @@ impl UsvgPositionedGlyph {
     }
 }
 #[napi(namespace = "usvg")]
-impl UsvgPrimitive {
-    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
-    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
-    #[doc = " the symbol, for `using`. Harmless twice."]
-    #[napi]
-    pub fn dispose(&mut self) -> Result<(), String> {
-        self.inner.dispose("Primitive")
-    }
-    #[doc = " Whether `dispose()` has been called."]
-    #[napi(getter)]
-    pub fn disposed(&self) -> bool {
-        self.inner.disposed()
-    }
-}
-#[napi(namespace = "usvg")]
 impl UsvgSpan {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
     #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
@@ -10325,21 +11073,6 @@ impl UsvgTextSpan {
     }
 }
 #[napi(namespace = "usvg")]
-impl UsvgFilterImage {
-    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
-    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
-    #[doc = " the symbol, for `using`. Harmless twice."]
-    #[napi]
-    pub fn dispose(&mut self) -> Result<(), String> {
-        self.inner.dispose("FilterImage")
-    }
-    #[doc = " Whether `dispose()` has been called."]
-    #[napi(getter)]
-    pub fn disposed(&self) -> bool {
-        self.inner.disposed()
-    }
-}
-#[napi(namespace = "usvg")]
 impl UsvgImageKindJpeg {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
     #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
@@ -10399,6 +11132,66 @@ impl UsvgImageKindWebp {
         self.raw.disposed()
     }
 }
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesConvolveMatrix {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("ConvolveMatrix")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesDiffuseLighting {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("DiffuseLighting")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesSpecularLighting {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("SpecularLighting")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesNode {
+    #[doc = " Drops this instance's value now, not at garbage collection: every later"]
+    #[doc = " call throws `Disposed`. Also `[Symbol.dispose]` where the runtime has"]
+    #[doc = " the symbol, for `using`. Harmless twice."]
+    #[napi]
+    pub fn dispose(&mut self) -> Result<(), String> {
+        self.inner.dispose("Node")
+    }
+    #[doc = " Whether `dispose()` has been called."]
+    #[napi(getter)]
+    pub fn disposed(&self) -> bool {
+        self.inner.disposed()
+    }
+}
 #[napi(namespace = "fontdb")]
 impl FontdbFaceInfo {
     #[doc = " Drops this instance's value now, not at garbage collection: every later"]
@@ -10454,6 +11247,10 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         return Ok(());
     }
     let classes: &[(Option<&str>, &str)] = &[
+        (Some("filtra_types"), "ConvolveMatrix"),
+        (Some("filtra_types"), "DiffuseLighting"),
+        (Some("filtra_types"), "Node"),
+        (Some("filtra_types"), "SpecularLighting"),
         (Some("fontdb"), "Database"),
         (Some("fontdb"), "FaceInfo"),
         (Some("fontdb"), "ID"),
@@ -10477,7 +11274,9 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("usvg"), "ClipPath"),
         (Some("usvg"), "Fill"),
         (Some("usvg"), "Filter"),
-        (Some("usvg"), "FilterImage"),
+        (Some("usvg"), "FontData"),
+        (Some("usvg"), "FontKey"),
+        (Some("usvg"), "FontdbResolver"),
         (Some("usvg"), "Group"),
         (Some("usvg"), "Image"),
         (Some("usvg"), "ImageKindGif"),
@@ -10489,7 +11288,6 @@ fn alias_dispose(env: &Env, exports: Object) -> Result<()> {
         (Some("usvg"), "Path"),
         (Some("usvg"), "Pattern"),
         (Some("usvg"), "PositionedGlyph"),
-        (Some("usvg"), "Primitive"),
         (Some("usvg"), "RadialGradient"),
         (Some("usvg"), "Span"),
         (Some("usvg"), "Stroke"),
@@ -10946,8 +11744,8 @@ impl TinySkiaColorU8 {
         "ColorU8".to_string()
     }
 }
-#[napi(namespace = "fontdb")]
-impl FontdbDatabase {
+#[napi(namespace = "usvg")]
+impl UsvgFontdbResolver {
     #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
     #[napi(symbol_for = "nodejs.util.inspect.custom")]
     pub fn inspect_custom(
@@ -10961,9 +11759,9 @@ impl FontdbDatabase {
         napi_support::inspect(
             &env,
             &this,
-            "Database",
+            "FontdbResolver",
             &["disposed"],
-            &["isEmpty", "len"],
+            &[],
             depth,
             options,
             inspect,
@@ -10972,7 +11770,7 @@ impl FontdbDatabase {
     #[doc = " The class name, for `Object.prototype.toString`."]
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
-        "Database".to_string()
+        "FontdbResolver".to_string()
     }
 }
 #[napi(namespace = "usvg")]
@@ -11021,7 +11819,17 @@ impl UsvgRadialGradient {
             &this,
             "RadialGradient",
             &["disposed"],
-            &["cx", "cy", "r", "fx", "fy", "fr", "id", "spreadMethod"],
+            &[
+                "cx",
+                "cy",
+                "r",
+                "fx",
+                "fy",
+                "fr",
+                "id",
+                "spreadMethod",
+                "colorInterpolation",
+            ],
             depth,
             options,
             inspect,
@@ -11050,7 +11858,15 @@ impl UsvgLinearGradient {
             &this,
             "LinearGradient",
             &["disposed"],
-            &["x1", "y1", "x2", "y2", "id", "spreadMethod"],
+            &[
+                "x1",
+                "y1",
+                "x2",
+                "y2",
+                "id",
+                "spreadMethod",
+                "colorInterpolation",
+            ],
             depth,
             options,
             inspect,
@@ -11089,6 +11905,64 @@ impl UsvgFilter {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "Filter".to_string()
+    }
+}
+#[napi(namespace = "usvg")]
+impl UsvgFontKey {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "FontKey",
+            &["disposed"],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "FontKey".to_string()
+    }
+}
+#[napi(namespace = "usvg")]
+impl UsvgFontData {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "FontData",
+            &["disposed"],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "FontData".to_string()
     }
 }
 #[napi(namespace = "usvg")]
@@ -11289,7 +12163,7 @@ impl UsvgMask {
             &this,
             "Mask",
             &["disposed"],
-            &["id", "kind"],
+            &["id", "kind", "colorInterpolation"],
             depth,
             options,
             inspect,
@@ -11396,35 +12270,6 @@ impl UsvgPositionedGlyph {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "PositionedGlyph".to_string()
-    }
-}
-#[napi(namespace = "usvg")]
-impl UsvgPrimitive {
-    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
-    #[napi(symbol_for = "nodejs.util.inspect.custom")]
-    pub fn inspect_custom(
-        &self,
-        env: Env,
-        this: This,
-        depth: Option<f64>,
-        options: Object,
-        inspect: Function<FnArgs<(Object, Object)>, String>,
-    ) -> Result<String> {
-        napi_support::inspect(
-            &env,
-            &this,
-            "Primitive",
-            &["rect", "colorInterpolation", "result", "kind", "disposed"],
-            &[],
-            depth,
-            options,
-            inspect,
-        )
-    }
-    #[doc = " The class name, for `Object.prototype.toString`."]
-    #[napi(getter, well_known_symbol = "toStringTag")]
-    pub fn to_string_tag(&self) -> String {
-        "Primitive".to_string()
     }
 }
 #[napi(namespace = "usvg")]
@@ -11582,7 +12427,7 @@ impl UsvgTextDecorationStyle {
             &env,
             &this,
             "TextDecorationStyle",
-            &["fill", "stroke", "disposed"],
+            &["fill", "stroke", "paintOrder", "disposed"],
             &[],
             depth,
             options,
@@ -11643,35 +12488,6 @@ impl UsvgTextSpan {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "TextSpan".to_string()
-    }
-}
-#[napi(namespace = "usvg")]
-impl UsvgFilterImage {
-    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
-    #[napi(symbol_for = "nodejs.util.inspect.custom")]
-    pub fn inspect_custom(
-        &self,
-        env: Env,
-        this: This,
-        depth: Option<f64>,
-        options: Object,
-        inspect: Function<FnArgs<(Object, Object)>, String>,
-    ) -> Result<String> {
-        napi_support::inspect(
-            &env,
-            &this,
-            "FilterImage",
-            &["root", "disposed"],
-            &[],
-            depth,
-            options,
-            inspect,
-        )
-    }
-    #[doc = " The class name, for `Object.prototype.toString`."]
-    #[napi(getter, well_known_symbol = "toStringTag")]
-    pub fn to_string_tag(&self) -> String {
-        "FilterImage".to_string()
     }
 }
 #[napi(namespace = "usvg")]
@@ -11788,6 +12604,179 @@ impl UsvgImageKindWebp {
     #[napi(getter, well_known_symbol = "toStringTag")]
     pub fn to_string_tag(&self) -> String {
         "ImageKindWebp".to_string()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesConvolveMatrix {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "ConvolveMatrix",
+            &[
+                "orderX",
+                "orderY",
+                "kernel",
+                "divisor",
+                "bias",
+                "edgeMode",
+                "preserveAlpha",
+                "disposed",
+            ],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "ConvolveMatrix".to_string()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesDiffuseLighting {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "DiffuseLighting",
+            &[
+                "surfaceScale",
+                "diffuseConstant",
+                "lightingColor",
+                "lightSource",
+                "disposed",
+            ],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "DiffuseLighting".to_string()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesSpecularLighting {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "SpecularLighting",
+            &[
+                "surfaceScale",
+                "specularConstant",
+                "specularExponent",
+                "lightingColor",
+                "lightSource",
+                "disposed",
+            ],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "SpecularLighting".to_string()
+    }
+}
+#[napi(namespace = "filtra_types")]
+impl FiltraTypesNode {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Node",
+            &[
+                "primitive",
+                "inputs",
+                "subregion",
+                "colorInterpolation",
+                "disposed",
+            ],
+            &[],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Node".to_string()
+    }
+}
+#[napi(namespace = "fontdb")]
+impl FontdbDatabase {
+    #[doc = " What `console.log` and `util.inspect` print: the getters, under the class name."]
+    #[napi(symbol_for = "nodejs.util.inspect.custom")]
+    pub fn inspect_custom(
+        &self,
+        env: Env,
+        this: This,
+        depth: Option<f64>,
+        options: Object,
+        inspect: Function<FnArgs<(Object, Object)>, String>,
+    ) -> Result<String> {
+        napi_support::inspect(
+            &env,
+            &this,
+            "Database",
+            &["disposed"],
+            &["isEmpty", "len"],
+            depth,
+            options,
+            inspect,
+        )
+    }
+    #[doc = " The class name, for `Object.prototype.toString`."]
+    #[napi(getter, well_known_symbol = "toStringTag")]
+    pub fn to_string_tag(&self) -> String {
+        "Database".to_string()
     }
 }
 #[napi(namespace = "fontdb")]

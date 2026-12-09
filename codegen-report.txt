@@ -1,3 +1,10 @@
+ConvolveMatrix member not exposed: kernel_unit_length: Option<(f32,f32)>
+ConvolveMatrix member not exposed: target_x: Option<i32>
+ConvolveMatrix member not exposed: target_y: Option<i32>
+ConvolveMatrix: partial mapping, emitted as read-only class ConvolveMatrix
+DiffuseLighting member not exposed: kernel_unit_length: Option<(f32,f32)>
+DiffuseLighting member not exposed: new: Self
+DiffuseLighting: partial mapping, emitted as read-only class DiffuseLighting
 FaceInfo member that rules out an object (a getter instead): id: ID
 FaceInfo member that rules out an object (a getter instead): source: Source (a union with class variants)
 FaceInfo: partial mapping, emitted as read-only class FaceInfo
@@ -6,7 +13,6 @@ Fill: partial mapping, emitted as read-only class Fill
 Image member that rules out an object (a getter instead): abs_bounding_box: Rect
 Image member that rules out an object (a getter instead): bounding_box: Rect
 Image member that rules out an object (a getter instead): kind: &ImageKind (a union with class variants)
-Image member that rules out an object (a getter instead): root: &Group
 Image member that rules out an object (a getter instead): size: Size
 Image: partial mapping, emitted as read-only class Image
 Path member that rules out an object (a getter instead): abs_bounding_box: Option<Rect>
@@ -16,11 +22,10 @@ Path member that rules out an object (a getter instead): fill: Option<&Fill>
 Path member that rules out an object (a getter instead): stroke: Option<&Stroke>
 Path member that rules out an object (a getter instead): stroke_bounding_box: Option<Rect>
 Path: partial mapping, emitted as read-only class Path
-PositionedGlyph member that rules out an object (a getter instead): font: ID
+PositionedGlyph member that rules out an object (a getter instead): font: FontKey
 PositionedGlyph: partial mapping, emitted as read-only class PositionedGlyph
-Primitive member that rules out an object (a getter instead): kind: &Kind (a union with class variants)
-Primitive member that rules out an object (a getter instead): rect: NonZeroRect
-Primitive: partial mapping, emitted as read-only class Primitive
+Primitive::Merge carries Merge, which has no mappable data: emitted without a value
+Primitive::Tile carries Tile, which has no mappable data: emitted without a value
 Span member that rules out an object (a getter instead): fill: Option<Fill>
 Span member that rules out an object (a getter instead): line_through: Option<Box<Path>>
 Span member that rules out an object (a getter instead): overline: Option<Box<Path>>
@@ -28,6 +33,9 @@ Span member that rules out an object (a getter instead): positioned_glyphs: Vec<
 Span member that rules out an object (a getter instead): stroke: Option<Stroke>
 Span member that rules out an object (a getter instead): underline: Option<Box<Path>>
 Span: partial mapping, emitted as read-only class Span
+SpecularLighting member not exposed: kernel_unit_length: Option<(f32,f32)>
+SpecularLighting member not exposed: new: Self
+SpecularLighting: partial mapping, emitted as read-only class SpecularLighting
 Stroke member not exposed: to_tiny_skia: tiny_skia_path::Stroke (Config::not_data)
 Stroke member that rules out an object (a getter instead): paint: &Paint (a union with class variants)
 Stroke: partial mapping, emitted as read-only class Stroke
@@ -54,14 +62,18 @@ TextSpan member that rules out an object (a getter instead): fill: Option<&Fill>
 TextSpan member that rules out an object (a getter instead): stroke: Option<&Stroke>
 TextSpan: partial mapping, emitted as read-only class TextSpan
 classes a borrowing member borrows from a projection, copies otherwise: Group, Image, Path, Text, Tree
-classes a borrowing member copies: Database, Pixmap
-data types emitted: Blend, Color, ColorMatrix, ComponentTransfer, Composite, ConvolveMatrix, ConvolveMatrixData, DiffuseLighting, DisplacementMap, DistantLight, DropShadow, FaceInfo, Fill, Flood, Font, FontVariation, GaussianBlur, Image, Merge, Morphology, Offset, Path, PointLight, PositionedGlyph, Primitive, Span, SpecularLighting, SpotLight, Stop, Stroke, Text, TextChunk, TextDecoration, TextDecorationStyle, TextSpan, Tile, Turbulence, filter::Image
-filter::Image member that rules out an object (a getter instead): root: &Group
-filter::Image: partial mapping, emitted as read-only class FilterImage
-names defined more than once across the sources, keyed by module: Image
+classes a borrowing member copies: Database, FontData, Pixmap
+data type Merge skipped: nothing mappable on it
+data type Tile skipped: nothing mappable on it
+data types emitted: Blend, Color, ComponentTransfer, Composite, ConvolveMatrix, DiffuseLighting, DisplacementMap, DistantLight, DropShadow, FaceInfo, Fill, Flood, Font, FontVariation, GaussianBlur, Image, Morphology, Offset, Path, PointLight, PositionedGlyph, Span, SpecularLighting, SpotLight, Stop, Stroke, Subregion, Text, TextChunk, TextDecoration, TextDecorationStyle, TextSpan, Turbulence, filtra_types::Color, filtra_types::Node
+filtra_types::Node member that rules out an object (a getter instead): primitive: Primitive (a union with class variants)
+filtra_types::Node: partial mapping, emitted as read-only class FiltraTypesNode
+names defined more than once across the sources, keyed by module: BlendMode, Color, ColorInterpolation, Filter, Node
 not aliased: fontdb.Source: a type named Source exists already, so its union is spelled out
-payload enums emitted as unions: BaselineShift, ColorMatrixKind, CompositeOperator, FontFamily, ImageKind, Input, Kind, LightSource, Paint, PathSegment, Source, TextFlow, TransferFunction
-payload enums found: BaselineShift(4), ColorMatrixKind(4), CompositeOperator(7), Error(6), Family(6), FontFamily(6), ImageKind(5), Input(3), Kind(17), LightSource(3), Node(4), Paint(4), PathSegment(5), Source(3), TextFlow(2), TransferFunction(5)
+object (f32,f32) skipped: not a public struct
+object Self skipped: not a public struct
+payload enums emitted as unions: BaselineShift, ColorMatrix, CompositeOperator, FilterFunction, FontFamily, ImageKind, Input, LightSource, Paint, PathSegment, Primitive, Source, TextFlow, TransferFunction
+payload enums found: BaselineShift(4), ColorMatrix(4), CompositeOperator(7), Error(6), Family(6), FilterFunction(10), FontFamily(6), ImageKind(5), Input(3), LightSource(3), Node(4), Paint(4), PathSegment(5), Primitive(17), Source(3), TextFlow(2), TransferFunction(5)
 svgtypes::Color is a class: Value, plain data, a JS name another namespace has
 tiny_skia::ALPHA_OPAQUE is a constant: tiny_skia.ALPHA_OPAQUE
 tiny_skia::ALPHA_TRANSPARENT is a constant: tiny_skia.ALPHA_TRANSPARENT
@@ -104,9 +116,13 @@ tiny_skia::Transform is a class: Value, plain data
 usvg index bound for `*_precision` derived from POW_VEC: 12
 usvg re-exports enum FontFamily: read as its own
 usvg re-exports enum Indent: read as its own
-usvg sources: usvg-0.50.0
+usvg sources: usvg-0.51.0
 usvg::ClipPath is a class: Projected
 usvg::DEFAULT_MAX_DEPTH is a constant: usvg.DEFAULT_MAX_DEPTH
+usvg::FontData is a class: Shared
+usvg::FontData member not in the class: new (arg: implAsRef<[u8]>+Send+Sync+'static)
+usvg::FontKey is a class: Value
+usvg::FontdbResolver is a class: Shared
 usvg::Group is a class: Projected
 usvg::Image is a class: Projected
 usvg::Image is a projection, not a data type
@@ -119,6 +135,17 @@ usvg::Text is a class: Projected
 usvg::Text is a projection, not a data type
 usvg::Tree is a class: Projected
 usvg::Tree member not in the class: from_xmltree (arg: &roxmltree::Document)
+usvg::filter::Filter method not in the namespaced class: as_ref (returns filtra_types::Filter<&Group>)
+usvg::filter::Filter method not in the namespaced class: from_functions (no receiver)
+usvg::filter::Filter method not in the namespaced class: new (no receiver)
+usvg::filter::Filter method not in the namespaced class: push (arg: filtra_types::Node)
+usvg::filter::Filter method not in the namespaced class: subregions (returns Vec<filtra_types::Rect>)
+usvg::filter::Filter method not in the namespaced class: try_map_images (consumes self)
+usvg::filtra_types types keyed as `filtra_types::*`, their names being another crate's: Color, Filter, Node, Rect
+usvg::filtra_types::Color::BLACK constant not exposed: Color (no JS value)
+usvg::filtra_types::Color::TRANSPARENT constant not exposed: Color (no JS value)
+usvg::filtra_types::Color::WHITE constant not exposed: Color (no JS value)
+usvg::filtra_types::ColorMatrix::IDENTITY constant not exposed: [f32;20] (no JS value)
 usvg::fontdb::Database is a class: SharedCow
 usvg::fontdb::Database member not in the class: make_shared_face_data (unsafe)
 usvg::fontdb::FaceInfo is taken by value, as FaceInfoObject
@@ -134,5 +161,5 @@ usvg::fontdb::Weight::MEDIUM is a static: fontdb.Weight.MEDIUM
 usvg::fontdb::Weight::NORMAL is a static: fontdb.Weight.NORMAL
 usvg::fontdb::Weight::SEMIBOLD is a static: fontdb.Weight.SEMIBOLD
 usvg::fontdb::Weight::THIN is a static: fontdb.Weight.THIN
-vocabulary derived: 7 f32 newtypes, 7 type aliases
-wrapper classes generated: ClipPath, LinearGradient, Mask, Pattern, RadialGradient, TextPath, filter::Filter, fontdb::Database
+vocabulary derived: 7 f32 newtypes, 5 type aliases
+wrapper classes generated: ClipPath, LinearGradient, Mask, Pattern, RadialGradient, TextPath, filter::Filter

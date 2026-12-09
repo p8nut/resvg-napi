@@ -844,6 +844,7 @@ module.exports.__napiBindingTarget = __napiStampBindingTarget(nativeBinding, __n
 module.exports = nativeBinding
 module.exports.setLogLevel = nativeBinding.setLogLevel
 module.exports.takeLogs = nativeBinding.takeLogs
+module.exports.filtra_types = nativeBinding.filtra_types
 module.exports.fontdb = nativeBinding.fontdb
 module.exports.guard = nativeBinding.guard
 module.exports.resvg = nativeBinding.resvg

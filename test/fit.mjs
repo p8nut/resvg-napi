@@ -11,7 +11,7 @@ import { fitTextWidths, findWidthConstraints, guardedParse } from '../helpers.br
 // generic families at it, so `font-size` on a bare <text> resolves.
 const { db: fonts, family } = testFonts(binding);
 // The safe default: a fresh guard.ImageHrefResolver per parse.
-const render = guardedParse(binding, { fontdb: fonts, fontFamily: family });
+const render = guardedParse(binding, { fonts, fontFamily: family });
 const measured = (tree, id) => extent(tree.nodeById(id));
 
 // Shaped like a card template: a translate already in place, per-element limits.
@@ -183,7 +183,7 @@ const inMm = (text, max) => `<svg xmlns="http://www.w3.org/2000/svg" width="85.6
     <text id="t" x="2" y="15" font-size="12" data-maxwidth="10">far too long</text></svg>`;
   assert.equal(binding.usvg.Tree.fromStr(doc(file)).nodeById('i') !== null, true, 'the raw parse read the file');
   assert.equal(render(doc(file)).nodeById('i'), null, 'guardedParse did not');
-  const supplied = guardedParse(binding, { fontdb: fonts, fontFamily: family, images: { logo: png } });
+  const supplied = guardedParse(binding, { fonts, fontFamily: family, images: { logo: png } });
   assert.notEqual(supplied(doc('logo')).nodeById('i'), null, 'a supplied image resolves');
   assert.equal(fitTextWidths(doc(file), render).adjustments.length, 1, 'and fitting works through it');
 }

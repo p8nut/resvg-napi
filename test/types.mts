@@ -7,6 +7,8 @@ import {
   tiny_skia,
   svgtypes,
   resvg,
+  guard,
+  filtra_types,
 } from '../index.js';
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">
@@ -23,7 +25,6 @@ console.log(`${fonts.len()} font faces, empty=${fonts.isEmpty()}`);
 
 // 2. options: a plain object mirrored from usvg::Options, fully typed
 const options: usvg.Options = {
-  fontdb: fonts,
   dpi: 192,
   fontFamily: 'DejaVu Sans',
   fontSize: 28,
@@ -48,8 +49,12 @@ const _level: Parameters<typeof setLogLevel>[0] = 'warn';
 // @ts-expect-error not one of the six
 const _badLevel: Parameters<typeof setLogLevel>[0] = 'loud';
 
-// 3. parse once, render many
-const tree = usvg.Tree.fromStr(svg, options);
+// 3. parse once, render many: the resolvers, a third argument, select the
+//    fonts (`usvg.FontdbResolver`, or the guard's, which records misses)
+const resolvers: usvg.Resolvers = { font: new guard.FontResolver(fonts) };
+const plainFonts: usvg.Resolvers = { font: new usvg.FontdbResolver(fonts) };
+void plainFonts;
+const tree = usvg.Tree.fromStr(svg, options, resolvers);
 const size: tiny_skia.Size = tree.size();
 console.log(`viewport: ${size.width()}x${size.height()}`);
 const pixmap = new tiny_skia.Pixmap(Math.ceil(size.width()), Math.ceil(size.height()));
@@ -165,7 +170,7 @@ void nsShared;
 function renderNs(bytes: Uint8Array): Buffer {
   const db = new fontdb.Database();
   db.loadFontData(bytes);
-  const tree: usvg.Tree = usvg.Tree.fromData(bytes, { fontdb: db });
+  const tree: usvg.Tree = usvg.Tree.fromData(bytes, {}, { font: new usvg.FontdbResolver(db) });
   const size: tiny_skia.Size = tree.size();
   const pixmap = new tiny_skia.Pixmap(Math.ceil(size.width()), Math.ceil(size.height()));
   const css = svgtypes.Color.fromStr('#fff');
@@ -197,7 +202,7 @@ void gone;
 async function renderNsAsync(bytes: Uint8Array, signal: AbortSignal): Promise<Buffer> {
   const db = new fontdb.Database();
   const loaded: void = await db.loadFontsDirAsync('fonts', signal);
-  const tree: usvg.Tree = await usvg.Tree.fromDataAsync(bytes, { fontdb: db }, signal);
+  const tree: usvg.Tree = await usvg.Tree.fromDataAsync(bytes, {}, { font: new guard.FontResolver(db) }, signal);
   const pixmap = new tiny_skia.Pixmap(10, 10);
   const drawn: void = await resvg.renderAsync(tree, tiny_skia.Transform.identity(), pixmap);
   const node: boolean | null = await resvg.renderNodeAsync(tree.root().children()[0], tiny_skia.Transform.identity(), pixmap);
@@ -208,3 +213,34 @@ async function renderNsAsync(bytes: Uint8Array, signal: AbortSignal): Promise<Bu
   return pixmap.encodePngAsync(signal);
 }
 void renderNsAsync;
+
+// 14. a glyph's font is an opaque key, read back through the tree; a filter's
+//     graph is filtra_types', its primitive a union narrowed on `type`, with
+//     unions nested in it.
+function fontsAndFilters(tree: usvg.Tree, resolvers: usvg.Resolvers): void {
+  const font: usvg.Resolvers['font'] = resolvers.font;
+  const node = tree.root().children()[0];
+  if (node?.kind === 'text') {
+    const key: usvg.FontKey = node.value.layouted()[0].positionedGlyphs[0].font;
+    const data: usvg.FontData | null = tree.font(key);
+    const bytes: Buffer | undefined = data?.asBytes();
+    void bytes;
+  }
+  for (const filter of tree.filters()) {
+    for (const n of filter.nodes()) {
+      const graph: filtra_types.Node = n;
+      const inputs: filtra_types.Input[] = graph.inputs;
+      const primitive: filtra_types.Primitive = graph.primitive;
+      if (primitive.type === 'image') {
+        const drawn: usvg.Group = primitive.value;
+        void drawn;
+      } else if (primitive.type === 'colorMatrix' && primitive.value.type === 'saturate') {
+        const amount: number = primitive.value.value;
+        void amount;
+      }
+      void inputs;
+    }
+  }
+  void font;
+}
+void fontsAndFilters;

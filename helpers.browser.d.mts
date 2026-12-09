@@ -41,19 +41,29 @@ export interface Box {
     height: number;
 }
 /**
- * How the helpers parse: `usvg.Options`, with the fonts and the guard's
- * options beside them. Every parse goes through a fresh
- * `guard.ImageHrefResolver` and `guard.FontResolver` unless one is passed.
+ * How the helpers parse: `usvg.Options`, with the fonts, the resolvers and
+ * the guard's options beside them. Every parse goes through a fresh
+ * `guard.ImageHrefResolver` and a fresh `guard.FontResolver` over the fonts
+ * unless one is passed.
  */
-export interface ParseOptions extends Omit<usvg.Options, 'fontdb'> {
+export interface ParseOptions extends usvg.Options {
     /**
      * The fonts: a `fontdb.Database`, or font files (paths) and buffers to load
      * into a new one. Default: the system fonts, scanned once per binding and
      * shared (`systemFonts()`). Under WASI the system has none.
      */
     fonts?: fontdb.Database | Array<string | Uint8Array>;
-    /** usvg's name for `fonts`, when it is a database. `fonts` wins. */
-    fontdb?: fontdb.Database;
+    /**
+     * The image resolver (`usvg.Resolvers.imageHref`). Default: a fresh
+     * `guard.ImageHrefResolver` reading `images` and `resourcesRoot`.
+     */
+    imageHrefResolver?: guard.ImageHrefResolver;
+    /**
+     * The font resolver (`usvg.Resolvers.font`), which then selects from its
+     * own database: `fonts` is not read. Default: a fresh `guard.FontResolver`
+     * over `fonts`. Only a `guard.FontResolver` reports `pendingFonts`.
+     */
+    fontResolver?: guard.FontResolver | usvg.FontdbResolver;
     /** Image bytes by href, tried before any file (`guard.ImageHrefResolverOptions`). */
     images?: Record<string, Uint8Array>;
     /**
@@ -203,8 +213,14 @@ export interface FitResult {
     /** Constraints that could not be honoured, each saying why. */
     problems: string[];
 }
-/** What `guardedParse` passes on: `usvg.Options`, with the resolver's own. */
-export type GuardedParseOptions = Omit<usvg.Options, 'imageHrefResolver'> & Pick<guard.ImageHrefResolverOptions, 'images' | 'resourcesRoot'>;
+/**
+ * What `guardedParse` passes on: `usvg.Options`, with the image resolver's
+ * own options and the fonts a fresh `guard.FontResolver` selects from
+ * (default: none).
+ */
+export type GuardedParseOptions = usvg.Options & Pick<guard.ImageHrefResolverOptions, 'images' | 'resourcesRoot'> & {
+    fonts?: fontdb.Database;
+};
 /**
  * The canvas cap the helpers default to: 2^26 px, an 8192x8192 canvas or
  * 256 MiB (ADR 0002, Q25).
@@ -230,8 +246,9 @@ export declare function findWidthConstraints(svg: string): WidthConstraint[];
  * `usvg.Tree.fromStr` resolves `<image href>` from any local path instead.
  *
  * @param binding  the binding (native or wasm): `{ usvg, guard }`
- * @param options  `usvg.Options` (`fontdb`, `fontFamily`, `resourcesDir`...),
- *                 plus the resolver's `images` and `resourcesRoot`
+ * @param options  `usvg.Options` (`fontFamily`, `resourcesDir`...), plus the
+ *                 resolver's `images` and `resourcesRoot`, and the `fonts`
+ *                 a fresh `guard.FontResolver` selects from
  * @returns (svg) => usvg.Tree
  */
 export declare function guardedParse(binding: Pick<Binding, 'usvg' | 'guard'>, options?: GuardedParseOptions): (svg: string) => usvg.Tree;

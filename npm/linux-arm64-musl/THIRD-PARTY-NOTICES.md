@@ -65,6 +65,26 @@ Copyright (c) 2012-2013 Mozilla Foundation
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
+### fearless_simd 1.3.0
+Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
+Copyright (c) 2018 Raph Levien
+
+### filtra 0.1.1
+Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
+Copyright 2026 the filtra Authors
+
+### filtra_core 0.1.1
+Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
+Copyright 2026 the filtra Authors
+
+### filtra_kernels 0.1.1
+Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
+Copyright 2026 the filtra Authors
+
+### filtra_types 0.1.1
+Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
+Copyright 2026 the filtra Authors
+
 ### flate2 1.1.9
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) 2014-2026 Alex Crichton
@@ -194,12 +214,12 @@ Copyright (c) 2015 The quick-error Developers
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 No copyright line in the published crate; Apache-2.0 per its manifest.
 
-### read-fonts 0.46.0
+### read-fonts 0.47.0
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright 2019 Fontations Developers
 Copyright (c) 2019 Fontations Developers
 
-### resvg 0.50.0
+### resvg 0.51.0
 Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
 Copyright 2017 the Resvg Authors
 
@@ -224,7 +244,7 @@ Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright 2012-2016 The Rust Project Developers
 Copyright 2016-2026 Frank Denis
 
-### skrifa 0.49.0
+### skrifa 0.50.0
 Offered as `MIT OR Apache-2.0`; listed here under Apache-2.0.
 Copyright 2019 Fontations Developers
 Copyright (c) 2019 Fontations Developers
@@ -271,7 +291,7 @@ Copyright (c) 2015 The Rust Project Developers
 Offered as `MIT/Apache-2.0`; listed here under Apache-2.0.
 Copyright (c) 2018 Reizner Evgeniy
 
-### usvg 0.50.0
+### usvg 0.51.0
 Offered as `Apache-2.0 OR MIT`; listed here under Apache-2.0.
 Copyright 2017 the Resvg Authors
 
@@ -332,9 +352,11 @@ Copyright (c) 2021 Riey
 ### fontdb 0.24.0
 Copyright (c) 2020 Yevhenii Reizner
 
-### harfrust 0.15.0
+### harfrust 0.16.2
 Copyright (c) HarfBuzz developers
 Copyright (c) 2020 Yevhenii Reizner
+COPYRIGHT AND PERMISSION NOTICE
+Copyright © 1991-2026 Unicode, Inc
 
 ### imagesize 0.15.0
 Copyright (c) 2017 Maiddog

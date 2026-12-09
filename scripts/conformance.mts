@@ -184,6 +184,8 @@ function run(): { got: Map<string, number>; errors: Map<string, string> } {
   db.setCursiveFamily('Yellowtail');
   db.setFantasyFamily('Sedgwick Ave Display');
   db.setMonospaceFamily('Noto Mono');
+  // Upstream's harness selects through `FontdbResolver` over that database.
+  const resolvers: import('../index.js').usvg.Resolvers = { font: new usvg.FontdbResolver(db) };
 
   const files = testList(readFileSync(TESTLIST, 'utf8'));
   // A corpus that moved, a regex that stopped matching, or a fetch that landed
@@ -207,7 +209,7 @@ function run(): { got: Map<string, number>; errors: Map<string, string> } {
       // usvg's default resolvers read any path, as upstream's do: the corpus
       // reaches its shared images through `../../../resources`, a sibling of
       // tests/, and nothing in it points further out.
-      const tree = usvg.Tree.fromData(readFileSync(svgPath), { fontdb: db, resourcesDir: dirname(svgPath) });
+      const tree = usvg.Tree.fromData(readFileSync(svgPath), { resourcesDir: dirname(svgPath) }, resolvers);
       const svgSize = tree.size();
       const size = svgSize.toIntSize().scaleToWidth(WIDTH);
       if (!size) throw new Error(`cannot scale ${svgSize.width()}x${svgSize.height()} to width ${WIDTH}`);

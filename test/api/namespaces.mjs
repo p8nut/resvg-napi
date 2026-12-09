@@ -12,7 +12,7 @@ import { inspect } from 'node:util';
 import { declarations } from '../../scripts/api-diff.mjs';
 
 const dts = declarations(readFileSync(new URL('../../index.d.ts', import.meta.url), 'utf8'));
-const NAMESPACES = ['usvg', 'fontdb', 'tiny_skia', 'svgtypes', 'resvg', 'guard'];
+const NAMESPACES = ['usvg', 'fontdb', 'filtra_types', 'tiny_skia', 'svgtypes', 'resvg', 'guard'];
 
 /** `{ classes, enums, functions, consts, types }` a namespace declares, by name. */
 function declared(ns) {
@@ -119,7 +119,9 @@ test('the Rust names, and nothing else at the root', () => {
   // type alias of the class (`fontdb.FontdbDatabase`), never as a value.
   for (const ns of NAMESPACES) {
     for (const name of Object.keys(binding[ns])) {
-      assert.doesNotMatch(name, /^(Usvg|Fontdb|TinySkia|Svgtypes|Resvg)/, `${ns}.${name}`);
+      // `usvg.FontdbResolver` is upstream's own name.
+      if (`${ns}.${name}` === 'usvg.FontdbResolver') continue;
+      assert.doesNotMatch(name, /^(Usvg|Fontdb|FiltraTypes|TinySkia|Svgtypes|Resvg)/, `${ns}.${name}`);
     }
   }
   // A type is in the namespace of the crate that defines it: fontdb's face
@@ -127,12 +129,20 @@ test('the Rust names, and nothing else at the root', () => {
   assert.equal(usvg.Style, undefined);
   assert.equal(usvg.Database, undefined);
   assert.equal(typeof usvg.FontStyle, 'object');
+  // The filter graph is filtra_types', which usvg re-exports: its `Node` is
+  // not usvg's node union, nor its `Color` usvg's or tiny-skia's.
+  const { filtra_types } = binding;
+  assert.equal(typeof filtra_types.Node, 'function');
+  assert.equal(usvg.Node, undefined, 'usvg.Node is a type, the union of nodes');
+  assert.equal(typeof filtra_types.BlendMode, 'object');
+  assert.equal(typeof usvg.BlendMode, 'object');
+  assert.notDeepEqual({ ...filtra_types.BlendMode }, {}, 'filtra_types.BlendMode mirrored');
 });
 
 // The usvg classes the flat surface had copies of, under other names until
 // those went with the flat node classes (step 7b of the migration).
 const USVG_CLASSES = [
-  'ClipPath', 'Filter', 'FilterImage', 'Image', 'ImageKindGif', 'ImageKindJpeg', 'ImageKindPng',
+  'ClipPath', 'Filter', 'FontData', 'FontKey', 'FontdbResolver', 'Image', 'ImageKindGif', 'ImageKindJpeg', 'ImageKindPng',
   'ImageKindWebp', 'LinearGradient', 'Mask', 'Pattern', 'PositionedGlyph', 'RadialGradient',
   'Span', 'Text',
 ];
@@ -177,8 +187,14 @@ test('fontdb.FaceInfo: a read-only class of getters', () => {
 test('usvg data types and unions are declared as plain types', () => {
   const { types } = declared('usvg');
   // Not `Fill`, `Stroke` or the text types: their `Paint` can hold a server's class (#251).
-  for (const t of ['Color', 'Stop', 'Font', 'PaintColor', 'PaintLinearGradient', 'TextFlowPath', 'KindBlend', 'NodeGroup']) {
+  for (const t of ['Color', 'Stop', 'Font', 'PaintColor', 'PaintLinearGradient', 'TextFlowPath', 'NodeGroup', 'Resolvers']) {
     assert.ok(types.has(t), `usvg.${t} declared`);
     assert.equal(binding.usvg[t], undefined, `usvg.${t} is a type, not a value`);
+  }
+  // The filter primitives are filtra_types', under their own names.
+  const filtra = declared('filtra_types').types;
+  for (const t of ['Primitive', 'PrimitiveBlend', 'PrimitiveImage', 'Blend', 'Color', 'ColorMatrix', 'Input', 'Subregion', 'FilterFunction']) {
+    assert.ok(filtra.has(t), `filtra_types.${t} declared`);
+    assert.equal(binding.filtra_types[t], undefined, `filtra_types.${t} is a type, not a value`);
   }
 });

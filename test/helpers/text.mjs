@@ -17,7 +17,7 @@ test('measureText: the width the text draws at, guarded', () => {
   const width = node.measureText('Hello, world', { fonts: db, family, fontSize: 20 });
   // The same text parsed by hand, measured the same way.
   const tree = usvg.Tree.fromStr(`<svg xmlns="http://www.w3.org/2000/svg"><text id="t" font-family="${family}" font-size="20">Hello, world</text></svg>`,
-    { fontdb: db });
+    {}, { font: new usvg.FontdbResolver(db) });
   assert.equal(width, node.nodeExtent(tree.nodeById('t')).width);
   assert.ok(width > 50);
   // Twice the size, twice the width, give or take hinting.
@@ -44,11 +44,11 @@ test('fitTextWidths: parse options or a render, one answer', () => {
     <text x="4" y="30" font-size="20" data-maxwidth="60">A rather long name</text>
   </svg>`;
   const byOptions = node.fitTextWidths(svg, { fonts: db, fontFamily: family });
-  const byRender = browser.fitTextWidths(svg, browser.guardedParse(binding, { fontdb: db, fontFamily: family }));
+  const byRender = browser.fitTextWidths(svg, browser.guardedParse(binding, { fonts: db, fontFamily: family }));
   assert.deepEqual(byOptions, byRender);
   assert.equal(byOptions.adjustments.length, 1);
   assert.ok(Math.abs(byOptions.adjustments[0].measured - 60) < 0.5, JSON.stringify(byOptions));
-  assert.deepEqual(node.fitTextWidths(svg, (s) => usvg.Tree.fromStr(s, { fontdb: db, fontFamily: family })), byRender, 'a render still works');
+  assert.deepEqual(node.fitTextWidths(svg, (s) => usvg.Tree.fromStr(s, { fontFamily: family }, { font: new usvg.FontdbResolver(db) })), byRender, 'a render still works');
 });
 
 test('fitTextWidths parses through the guard', () => {

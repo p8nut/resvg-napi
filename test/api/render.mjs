@@ -1,6 +1,6 @@
 // Rendering through the namespaced surface, the way Rust does it:
 //
-//   usvg.Tree.fromStr(svg, { fontdb }) -> new tiny_skia.Pixmap(w, h)
+//   usvg.Tree.fromStr(svg, options, { font }) -> new tiny_skia.Pixmap(w, h)
 //   -> resvg.render(tree, transform, pixmap) -> pixmap.encodePng()
 //
 // and the same PNG, byte for byte, as the helpers' `renderPng` at the same
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import binding from '../../index.js';
 import { renderPng } from '../../helpers.mjs';
 
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
 // A font the repository carries, so both surfaces load the same bytes
 // natively and under WASI alike.
@@ -54,7 +54,7 @@ function helpersPng(svg, scale) {
 function namespacedPng(svg, scale) {
   const db = new fontdb.Database();
   db.loadFontData(FONT);
-  const tree = usvg.Tree.fromStr(svg, { fontdb: db, fontFamily: FAMILY });
+  const tree = usvg.Tree.fromStr(svg, { fontFamily: FAMILY }, { font: new guard.FontResolver(db) });
   const size = tree.size();
   const pixmap = new tiny_skia.Pixmap(Math.ceil(size.width() * scale), Math.ceil(size.height() * scale));
   resvg.render(tree, tiny_skia.Transform.fromScale(scale, scale), pixmap);

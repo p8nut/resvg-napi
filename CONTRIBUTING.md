@@ -263,13 +263,13 @@ hooks:
   providing it". The field takes the instance as a `ClassInstance<'a, C>`, so
   the object gets a lifetime, and the provider's expression makes the value
   out of it. A listed class provides on its own, with no entry: an `Arc<C>`
-  field of a class held behind an `Arc` shares it (`Options::fontdb` takes a
-  `fontdb.Database`), and a `C` field of a class held by value, not plain
+  field of a class held behind an `Arc` shares it (the toy's `base` takes a
+  `toy.Tally`), and a `C` field of a class held by value, not plain
   data, copies it (`defaultSize` takes a `tiny_skia.Size`, Q39: its fields
   are private, so no `fromObject`; JS writes `tiny_skia.Size.fromWh(w, h)`).
   `Config::providers` lists the rest, the classes the template writes:
-  `imageHrefResolver` and `fontResolver` take the `guard` classes (below,
-  ADR 0002, Q26). An entry with no `class` (`Provider::DOC`) only adds a
+  `usvg.Resolvers`' `imageHref` and `font` take the `guard` classes (below,
+  ADR 0002, Q26), `font` a `usvg.FontdbResolver` too. An entry with no `class` (`Provider::DOC`) only adds a
   paragraph to a derived provider's field doc. Every provider of a type
   counts, the listed ones first: two or more make the field napi's
   `Either<ClassInstance<'a, A>, ClassInstance<'a, B>>` (`A | B` in
@@ -320,15 +320,18 @@ reads it beside the generated file so its classes get `[Symbol.dispose]` and
 `util.inspect` like the others. It holds:
 
 - `guard.ImageHrefResolver({ images, resourcesDir, resourcesRoot })`, the
-  provider of `usvg.Options.imageHrefResolver`: supplied buffers first, then
+  provider of `usvg.Resolvers.imageHref`: supplied buffers first, then
   files under `resourcesDir` (its own, else the parse options') through
   `napi_support::fs::read_regular` (`O_NOFOLLOW`, regular files, 256 MiB),
   canonicalised against `resourcesRoot`; gzip data (SVGZ) and raster images
   declaring more than 2^28 px refused and logged; `misses()`.
-- `guard.FontResolver()`, the provider of `fontResolver`: usvg's
-  selectors, noting the named families the database lacks; `misses()`.
-- the functions both are built on (`href_resolver`, `font_resolver`,
-  `Misses`, `image_map`).
+- `guard.FontResolver(db?)`, a provider of `usvg.Resolvers.font`: it owns
+  the `fontdb.Database` (an empty one left out), notes the named families it
+  lacks, and delegates selection and loading to usvg's `FontdbResolver`;
+  `misses()`. The faces it loads are cached per database, shared by every
+  resolver of that database and dropped with it (a weak-keyed list).
+- the functions both are built on (`href_resolver`, `Noting`, `Misses`,
+  `image_map`).
 
 A provider makes a fresh usvg resolver per parse, sharing the instance's
 images and misses (`Arc`s): an async twin moves it to the worker, and what
@@ -336,7 +339,7 @@ the worker notes is read on the main thread after the promise settles. One
 instance per parse is the rule; one reused, even concurrently, lists the
 misses of every parse it served.
 
-**The raw default is unsafe by design.** Without a provider, `usvg.Options`
+**The raw default is unsafe by design.** Without a provider, `usvg.Resolvers`
 keeps usvg's `Default` resolvers, as Rust does (Q10): they read any path an
 `<image href>` names and decode any image. `test/api/guard.mjs` proves the
 raw parse reads a file outside `resourcesDir`, and the guard does not. So
@@ -408,8 +411,8 @@ Two consumers keep both surfaces honest, one each:
 - **The conformance harness uses the raw API**, call for call as upstream's
   `crates/resvg/tests/integration/main.rs`: one `fontdb.Database` of the
   corpus fonts (sorted, the five generic families set),
-  `usvg.Tree.fromData(data, { fontdb, resourcesDir })` with usvg's default
-  resolvers, `size().toIntSize().scaleToWidth(300)`, `resvg.render` with
+  `usvg.Tree.fromData(data, { resourcesDir }, { font: new
+  usvg.FontdbResolver(db) })`, usvg's default image resolver, `size().toIntSize().scaleToWidth(300)`, `resvg.render` with
   `Transform.fromScale` on each axis, then `takeDemultiplied()`. No guard:
   upstream has none, and the corpus reaches only `tests/resources` through
   its `../../../resources` hrefs. `npm run conformance:fetch` gets the corpus
@@ -688,6 +691,29 @@ does not meet them. A listed type with a parameter left out, or out of
 order, fails the build, and so does an entry matching no generic type. The
 toy tests it on `Bag`, `Slot`, `Piece` and the `Pouch` that derefs to a
 `Bag<Gem>`.
+
+### Re-exported crates
+
+A discovered crate the primary re-exports as a module (usvg's
+`filtra_types`, the toy's `fx`, listed with root `toy::fx`) may define a
+name another crate defines too: filtra's `Color` and `Rect` beside usvg's
+and tiny-skia's. Registries key by bare name, so `napi_gen::qualify` reads
+the crate's clashing structs as the primary names them, `fx::Color`: every
+reference in the crate's sources is rewritten to that path, and its files
+are the module's in `by_module`. The definitions keep their names, and their
+code goes in the crate's namespace under them (`fx.Color`): the item is
+named with the namespace's prefix already (`FxColor`), which `namespaced`
+keeps. The report lists the keyed names. A `Deref` whose target is in such a
+crate (`toy.Effect` to an `fx::Chain<Gem>`) follows it into the crate's
+files. Only structs are qualified: a payload enum clashing with another
+crate's is not, and breaks the build (the toy's fx enum is `Act`, not `Step`).
+
+Rules the 0.51 types brought, all toy-tested: a fixed-size array (`[f32; 4]`)
+is a number list; a payload enum may carry another, one level deep, with no
+class inside; a `usize` a variant carries is a `number` (saturating `u32`);
+a `Vec` of payload enums is a list of unions; an `Option<&T>` getter of an
+owned, non-class type returns a copy or `null`; a borrowed `Clone` class held
+behind an `Arc` is returned as a copy.
 
 ### Async twins
 

@@ -10,7 +10,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import binding from '../../index.js';
 
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
 const FONT = readFileSync(new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url));
 const FAMILY = 'IBM Plex Sans';
@@ -139,7 +139,7 @@ test('a text node: its chunks, its layout, and its outlines as a group', () => {
   const tree = usvg.Tree.fromStr(`<svg xmlns="http://www.w3.org/2000/svg" width="220" height="90">
     <text id="one" x="10" y="30" font-size="20" fill="#38bdf8">Hi there</text>
     <text id="split" x="10" y="80" font-size="12">plain<tspan fill="teal" font-size="18">loud</tspan></text>
-  </svg>`, { fontdb: db, fontFamily: FAMILY });
+  </svg>`, { fontFamily: FAMILY }, { font: new guard.FontResolver(db) });
   const one = tree.nodeById('one');
   assert.equal(one.kind, 'text');
   const t = one.value;

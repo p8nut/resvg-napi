@@ -5,6 +5,21 @@
 // `[Symbol.dispose]` is set when the module loads, only where the
 // runtime has the symbol.
 
+export declare namespace filtra_types {
+  export interface ConvolveMatrix {
+    [Symbol.dispose](): void
+  }
+  export interface DiffuseLighting {
+    [Symbol.dispose](): void
+  }
+  export interface Node {
+    [Symbol.dispose](): void
+  }
+  export interface SpecularLighting {
+    [Symbol.dispose](): void
+  }
+}
+
 export declare namespace fontdb {
   export interface Database {
     [Symbol.dispose](): void
@@ -87,7 +102,13 @@ export declare namespace usvg {
   export interface Filter {
     [Symbol.dispose](): void
   }
-  export interface FilterImage {
+  export interface FontData {
+    [Symbol.dispose](): void
+  }
+  export interface FontKey {
+    [Symbol.dispose](): void
+  }
+  export interface FontdbResolver {
     [Symbol.dispose](): void
   }
   export interface Group {
@@ -121,9 +142,6 @@ export declare namespace usvg {
     [Symbol.dispose](): void
   }
   export interface PositionedGlyph {
-    [Symbol.dispose](): void
-  }
-  export interface Primitive {
     [Symbol.dispose](): void
   }
   export interface RadialGradient {

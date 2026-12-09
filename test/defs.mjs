@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { testFonts } from './support.mjs';
 import binding from '../index.js';
-const { usvg, tiny_skia } = binding;
+const { usvg, tiny_skia, guard, filtra_types } = binding;
 // Fonts are not a given: WASI has none, so the database is explicit and the
 // family is whatever this environment actually holds.
 const { db, family } = testFonts(binding);
@@ -24,7 +24,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
   <rect x="45" width="20" height="40" fill="url(#rg)" mask="url(#mk)"/>
   <rect x="70" width="25" height="40" fill="url(#pt)" filter="url(#ft)"/>
 </svg>`;
-const tree = usvg.Tree.fromStr(svg, { fontdb: db, fontFamily: family });
+const tree = usvg.Tree.fromStr(svg, { fontFamily: family }, { font: new guard.FontResolver(db) });
 
 // 1. the defs tables are reachable as class instances (clip paths, masks and
 //    patterns: test/api/nodes.mjs)
@@ -54,18 +54,19 @@ assert.equal(tree.masks()[0].kind(), 'luminance');
 assert.equal(typeof tree.patterns()[0].rect().width(), 'number');
 
 // 5. generated value objects: stops carry a nested Color, faces come from an
-//    iterator. A primitive holds a `tiny_skia.NonZeroRect`, which no plain
-//    object can: it is a read-only class of getters.
+//    iterator. A filter node is filtra_types' `Node`, a read-only class of
+//    getters; its primitive a `{ type, value }` union.
 const stops = lg.stops();
 assert.deepEqual(stops.map((s) => s.offset), [0, 1]);
 assert.deepEqual(stops[0].color, { red: 255, green: 0, blue: 0 });
 assert.deepEqual(stops.map((s) => s.opacity), [1, 1]);
-const prims = tree.filters()[0].primitives();
-assert.equal(prims.length, 1);
-assert.ok(prims[0] instanceof usvg.Primitive);
-assert.equal(typeof prims[0].rect.width(), 'number');
-assert.equal(prims[0].colorInterpolation, 'linearRgb');
-const faces = tree.fontdb().faces();
+const nodes = tree.filters()[0].nodes();
+assert.equal(nodes.length, 1);
+assert.ok(nodes[0] instanceof filtra_types.Node);
+assert.equal(nodes[0].primitive.type, 'gaussianBlur');
+assert.equal(typeof tree.filters()[0].rect().width(), 'number');
+assert.equal(nodes[0].colorInterpolation, 'linearRgb');
+const faces = db.faces();
 assert.ok(faces.length > 0);
 // FaceInfo holds a union with bytes (`source`), which no plain object can
 // carry, so it stays a class with getters.
@@ -107,8 +108,13 @@ assert.ok(['ultraCondensed', 'condensed', 'normal', 'expanded', 'ultraExpanded',
   assert.equal(inside[1].value.id(), 'bar');
 }
 
-// 7. the font database a parse actually resolved
-assert.ok(tree.fontdb().len() > 0, 'resolved fontdb reachable from the tree');
+// 7. the fonts a parse resolved: a glyph's key, for tree.font (test/api/fontdb.mjs)
+{
+  const withText = usvg.Tree.fromStr(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
+    <text id="t" x="2" y="15" font-family="${family}">hi</text></svg>`, {}, { font: new guard.FontResolver(db) });
+  const glyph = withText.nodeById('t').value.layouted()[0].positionedGlyphs[0];
+  assert.ok(withText.font(glyph.font).asBytes().length > 0, 'resolved font reachable from the tree');
+}
 
 // --- fontdb.FaceInfo ----------------------------------------------------------
 {
@@ -173,9 +179,7 @@ assert.throws(() => db.loadFontFile('/nope.ttf'), /os error \d+/);
   assert.ok(near(svgOrder.kx, m.kx) && near(svgOrder.ky, m.ky), 'sx ky kx sy tx ty round-trips');
 }
 
-// feImage: what the primitive references is not reachable yet. A primitive is
-// a read-only copy out of `usvg.Filter`, and its `root()` is left for later
-// (#191). The kinds still read back.
+// feImage: the image primitive carries the group it draws (test/api/nested.mjs).
 {
   const tree = usvg.Tree.fromStr(
     '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><defs>' +
@@ -184,5 +188,6 @@ assert.throws(() => db.loadFontFile('/nope.ttf'), /os error \d+/);
     '<rect width="20" height="20" filter="url(#f)"/></svg>',
   );
   const [f] = tree.filters();
-  assert.deepEqual(f.primitives().map((p) => p.kind.type), ['image', 'offset']);
+  assert.deepEqual(f.nodes().map((n) => n.primitive.type), ['image', 'offset']);
+  assert.ok(f.nodes()[0].primitive.value instanceof usvg.Group);
 }

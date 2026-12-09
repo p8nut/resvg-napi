@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 import binding from '../../index.js';
 import helpers, { createHelpers, parse, parseAsync, renderPng, systemFonts, systemFontsAsync } from '../../helpers.mjs';
 
-const { usvg, fontdb, tiny_skia, resvg } = binding;
+const { usvg, fontdb, tiny_skia, resvg, guard } = binding;
 
 /** A 20x20 PNG of one colour. */
 function png(r, g, b) {
@@ -81,7 +81,6 @@ test('the guard is the default: a file outside resourcesDir is not read', () => 
 });
 
 test('a resolver of your own is used, not disposed, and reports through parse', () => {
-  const { guard } = binding;
   const images = new guard.ImageHrefResolver({ images: { a: RED } });
   const fonts = new guard.FontResolver();
   const out = parse(doc('a', 'b'), { imageHrefResolver: images, fontResolver: fonts });
@@ -117,7 +116,11 @@ test('fonts: a database, files and buffers, or the system fonts', () => {
   const db = new fontdb.Database();
   db.loadFontData(FONT);
   assert.deepEqual(parse(text, { fonts: db }).pendingFonts, []);
-  assert.deepEqual(parse(text, { fontdb: db }).pendingFonts, [], 'usvg\'s name for it');
+  // A resolver of one's own: usvg's fontdb one reports no misses, a guard one
+  // its own.
+  assert.deepEqual(parse(text, { fontResolver: new usvg.FontdbResolver(new fontdb.Database()) }).pendingFonts, []);
+  assert.deepEqual(parse(text, { fontResolver: new guard.FontResolver() }).pendingFonts, ['IBM Plex Sans']);
+  assert.deepEqual(parse(text, { fontResolver: new guard.FontResolver(db) }).pendingFonts, []);
   assert.deepEqual(parse(text, { fonts: [FONT] }).pendingFonts, []);
   const file = fileURLToPath(new URL('../../demo/fonts/IBMPlexSans-Latin.ttf', import.meta.url));
   if (existsSync(file)) assert.deepEqual(parse(text, { fonts: [file] }).pendingFonts, []);

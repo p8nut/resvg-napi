@@ -1912,6 +1912,7 @@ try {
 export default __napiModule.exports
 export const setLogLevel = __napiModule.exports.setLogLevel
 export const takeLogs = __napiModule.exports.takeLogs
+export const filtra_types = __napiModule.exports.filtra_types
 export const fontdb = __napiModule.exports.fontdb
 export const guard = __napiModule.exports.guard
 export const resvg = __napiModule.exports.resvg

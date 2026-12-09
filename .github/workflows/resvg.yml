@@ -25,7 +25,9 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  issues: write  # creating the breaking-api label, when it is not there yet
+  # Creating the breaking-api label, when it is not there yet, and the
+  # "manual port needed" issue: a red scheduled run notifies no one.
+  issues: write
 
 concurrency:
   group: resvg-bump
@@ -73,6 +75,26 @@ jobs:
             echo "branch=chore/resvg-$latest"
           } >> "$GITHUB_OUTPUT"
 
+      # A port issue (see the last step) is settled once main builds its
+      # version or a newer one, whoever did the port. Checked every day, not
+      # only on a bump day, since the day main catches up is a no-op day here.
+      # REST, not `gh issue list`, as CI.yml's lock job: GraphQL answered 502.
+      - name: Close settled port issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.probe.outputs.current }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq 'map(select((.pull_request | not) and (.title | test("^resvg [^ ]+: manual port needed$"))))[] | "\(.number) \(.title)"' \
+          | while read -r number _ version _; do
+              version=${version%:}
+              newest=$(printf '%s\n%s\n' "$version" "$CURRENT" | sort -V | tail -1)
+              if [ "$newest" = "$CURRENT" ]; then
+                gh issue close "$number" --comment "main builds resvg $CURRENT now."
+              fi
+            done
+
       # An open PR from a previous week is not a reason to open it again.
       - name: Already proposed?
         id: seen
@@ -102,12 +124,18 @@ jobs:
       # notices, which name the resvg and usvg versions; and the README's
       # version line. The wasm build costs minutes, but only on the day a bump
       # is proposed -- every other day this job stops at the probe.
+      #
+      # This step, the next two and the last one share a log directory: a
+      # failure here files the compiler errors as an issue (last step).
       - name: Bump and regenerate
+        id: bump
         if: steps.seen.outputs.open == 'false'
         env:
           TO: ${{ steps.probe.outputs.latest }}
         run: |
           set -euo pipefail
+          mkdir -p /tmp/log
+          exec > >(tee /tmp/log/bump.log) 2>&1
           # Every `resvg = ...` line, string or table form (there are two).
           sed -i -E 's/^(resvg = (\{ version = )?")[^"]*"/\1'"$TO"'"/' Cargo.toml
           npm run build
@@ -146,6 +174,7 @@ jobs:
         if: steps.seen.outputs.open == 'false'
         run: |
           set -euo pipefail
+          exec > >(tee /tmp/log/api.log) 2>&1
           git show HEAD:index.d.ts > /tmp/base.d.ts
           node scripts/api-diff.mjs /tmp/base.d.ts index.d.ts > /tmp/api.md
           tail -n 1 /tmp/api.md >> "$GITHUB_OUTPUT"
@@ -154,8 +183,10 @@ jobs:
       # The old baseline against the new corpus: this is the measurement, and it
       # is the only thing here that says whether the rendering changed.
       - name: Measure the pixel difference
+        id: measure
         if: steps.seen.outputs.open == 'false'
         run: |
+          exec > >(tee /tmp/log/measure.log) 2>&1
           npm run conformance:fetch
           echo '```' > /tmp/diff.md
           npm run --silent conformance 2>&1 | tail -40 >> /tmp/diff.md || true
@@ -214,5 +245,65 @@ jobs:
               --description 'Removes or changes a declaration in index.d.ts' 2>/dev/null || true
             label=(--label breaking-api)
           fi
-          gh pr create --base main --head "$BRANCH" "${label[@]}" \
-            --title "chore(deps): resvg $FROM -> $TO" --body-file /tmp/body.md
+          url=$(gh pr create --base main --head "$BRANCH" "${label[@]}" \
+            --title "chore(deps): resvg $FROM -> $TO" --body-file /tmp/body.md)
+          echo "$url"
+          # A port issue an earlier run filed for this version is answered by
+          # the PR (the generator or a fix on main caught up).
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq "map(select(.title == \"resvg $TO: manual port needed\" and (.pull_request | not)))[0].number // empty")
+          [ -z "$open" ] || gh issue close "$open" --comment "The bump builds again: $url"
+
+      # When upstream breaks the API (resvg 0.51.0: ten compile errors) the run
+      # goes red and, scheduled, tells no one. As CI.yml's lock job, it opens
+      # one issue per version, or rewrites the open one, with the failing step
+      # and the first errors; an older version's issue is closed as superseded.
+      # Only the three steps that judge the new version file it: a failed
+      # install or push is not a port to do. The run stays red.
+      - name: File the manual port
+        if: failure() && (steps.bump.outcome == 'failure' || steps.api.outcome == 'failure' || steps.measure.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ steps.probe.outputs.current }}
+          TO: ${{ steps.probe.outputs.latest }}
+          BUMP: ${{ steps.bump.outcome }}
+          API: ${{ steps.api.outcome }}
+        run: |
+          set -euo pipefail
+          if [ "$BUMP" = failure ]; then step='Bump and regenerate'; log=/tmp/log/bump.log
+          elif [ "$API" = failure ]; then step='Classify the API change'; log=/tmp/log/api.log
+          else step='Measure the pixel difference'; log=/tmp/log/measure.log
+          fi
+          title="resvg $TO: manual port needed"
+          # From the first rustc error on, which is what a port starts from;
+          # lacking one (a panic, a script), the tail. Trimmed: an issue body
+          # holds 65536 characters.
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" > /tmp/log/clean.log || : > /tmp/log/clean.log
+          awk '/^error(\[E[0-9]+\])?:/ { f = 1 } f' /tmp/log/clean.log | head -n 80 | cut -c1-300 > /tmp/log/errors.log
+          [ -s /tmp/log/errors.log ] || tail -n 60 /tmp/log/clean.log | cut -c1-300 > /tmp/log/errors.log
+          summary=$(grep -m1 -E '^error: could not compile' /tmp/log/clean.log || true)
+          {
+            echo "The daily \`resvg\` workflow could not bump resvg $FROM -> $TO: the step **$step** failed."
+            [ -z "$summary" ] || { echo; echo "\`\` $summary \`\`"; }
+            echo
+            echo '````'
+            cat /tmp/log/errors.log
+            echo '````'
+            echo
+            echo "Port by hand on a branch off main (CONTRIBUTING.md). This issue closes"
+            echo "itself once main builds resvg $TO or the daily bump succeeds."
+            echo
+            echo "Seen by run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          } > /tmp/issue.md
+          issues=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq 'map(select((.pull_request | not) and (.title | test("^resvg [^ ]+: manual port needed$"))))[] | "\(.number) \(.title)"')
+          open=$(printf '%s\n' "$issues" | awk -v t="$title" 'substr($0, index($0, " ") + 1) == t { print $1; exit }')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --body-file /tmp/issue.md
+          else
+            open=$(gh issue create --title "$title" --body-file /tmp/issue.md | sed 's#.*/##')
+          fi
+          printf '%s\n' "$issues" | while read -r number _; do
+            [ -n "$number" ] && [ "$number" != "$open" ] || continue
+            gh issue close "$number" --comment "Superseded by #$open (resvg $TO)."
+          done

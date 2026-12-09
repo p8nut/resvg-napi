@@ -22,9 +22,9 @@ pub struct Grid {
 }
 
 /// How often an act runs: a name of fx's own that starts with the
-/// namespace's (`fx.FxRate`, not `fx.Rate`). Not `Copy`: an optional
-/// field of a `Copy` object type is cloned, which clippy refuses.
-#[derive(Clone, Debug, PartialEq)]
+/// namespace's (`fx.FxRate`, not `fx.Rate`). `Copy`: an optional field of
+/// it is copied, not cloned (`Link::rate`).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FxRate {
     pub hz: f32,
 }

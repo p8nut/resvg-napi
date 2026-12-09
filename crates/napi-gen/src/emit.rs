@@ -1105,29 +1105,32 @@ pub fn data_members(
             if seen.contains(&id.to_string()) {
                 continue;
             }
-            // Copy kinds are read by value. Should upstream make one of them
-            // non-Copy, this stops compiling rather than silently cloning.
+            // Copy kinds are read by value, an object type deriving `Copy`
+            // included. Should upstream make one of them non-Copy, this stops
+            // compiling rather than silently cloning.
             let inner = match Shape::of(&f.ty) {
                 Shape::Option(inner) => inner,
                 _ => &f.ty,
             };
-            let copy = matches!(
-                vocab.classify(inner),
-                Some(
-                    Js::F32
-                        | Js::F64
-                        | Js::U8
-                        | Js::U16
-                        | Js::U32
-                        | Js::I32
-                        | Js::I16
-                        | Js::Bool
-                        | Js::Enum
-                        | Js::Scalar
-                        | Js::IntNewtype(_)
-                        | Js::Class(_)
-                )
-            );
+            let js = vocab.classify(inner);
+            let copy = matches!(&js, Some(Js::Object(t)) if vocab.copy_objects.contains(t))
+                || matches!(
+                    js,
+                    Some(
+                        Js::F32
+                            | Js::F64
+                            | Js::U8
+                            | Js::U16
+                            | Js::U32
+                            | Js::I32
+                            | Js::I16
+                            | Js::Bool
+                            | Js::Enum
+                            | Js::Scalar
+                            | Js::IntNewtype(_)
+                            | Js::Class(_)
+                    )
+                );
             let access = if copy {
                 quote!(v.#id)
             } else {
@@ -2749,6 +2752,38 @@ mod tests {
             ..Vocab::default()
         };
         (vec![file], vocab)
+    }
+
+    /// An optional field of an object type is read by value when the type
+    /// derives `Copy` (`clippy::clone_on_copy`), and cloned otherwise.
+    #[test]
+    fn an_optional_copy_object_field_is_copied_not_cloned() {
+        let file: syn::File = syn::parse2(quote! {
+            pub struct Link {
+                pub rate: Option<Rate>,
+                pub name: Option<Name>,
+            }
+        })
+        .unwrap();
+        let set = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>();
+        let vocab = Vocab {
+            objects: set(&["Rate", "Name"]),
+            copy_objects: set(&["Rate"]),
+            ..Vocab::default()
+        };
+        let (members, _, _) = data_members(&[file], "Link", &vocab, true);
+        let value = |id: &str| {
+            let m = members.iter().find(|m| m.id == id).unwrap();
+            m.value.to_string()
+        };
+        assert_eq!(
+            value("rate"),
+            quote!(v.rate.map(|x| Rate::from(&x))).to_string()
+        );
+        assert_eq!(
+            value("name"),
+            quote!(v.name.clone().map(|x| Name::from(&x))).to_string()
+        );
     }
 
     fn report(skipped: &[Skip]) -> Vec<String> {

@@ -717,6 +717,9 @@ pub struct Vocab {
     pub aliases: BTreeMap<String, Type>,
     pub ints: BTreeSet<String>,
     pub objects: BTreeSet<String>,
+    /// Those of them whose upstream struct derives `Copy`: a field of one is
+    /// read by value, as `clippy::clone_on_copy` wants.
+    pub copy_objects: BTreeSet<String>,
     pub values: BTreeSet<String>,
     /// The listed classes held by value (`Copy`) that a member may name by
     /// their upstream name: no discovery source defines that name itself

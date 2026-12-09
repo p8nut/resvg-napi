@@ -34,7 +34,8 @@ run before either exists) and writes the files.
 | `crates/napi-gen/src/sources.rs` | finding and parsing upstream: env override, then a workspace member (a path dependency), then the cargo registry at the version the workspace's `Cargo.lock` names |
 | `crates/napi-gen/src/shape.rs` | `Shape`: a type's outermost constructor (reference, `Option`, list, `Arc`, `Result`, path...) read once from `syn`, which every phase asks instead of peeling type strings |
 | `crates/napi-gen/src/vocab.rs` | what a Rust type means on the JS side — newtypes, aliases, `Deref` chains, payload enums, naming. Answers questions, emits nothing |
-| `crates/napi-gen/src/emit.rs` | turning those answers into tokens napi can expand: data types, unions, option objects, the namespaces, the prelude every generated file starts with |
+| `crates/napi-gen/src/emit.rs` | turning those answers into tokens napi can expand: data types, unions, input enums, the namespaces, the prelude every generated file starts with |
+| `crates/napi-gen/src/option.rs` | the option objects (`Config::option_objects`): input-only plain objects with a `to_upstream`, their providers, input-enum lists and index-bounded fields |
 | `crates/napi-gen/src/class.rs` | the classes and free functions of the namespaced surface: constructors, statics, `Result` errors, owned and shared values, conversions |
 | `crates/napi-gen/src/project.rs` | the projections: classes over values borrowed from an owner, and `{ kind, value }` unions of them |
 | `crates/napi-gen/src/statics.rs` | associated constants (`impl T { pub const X }`) as static read-only properties `T.X`, and the `.d.ts` header declaring them |
@@ -243,7 +244,7 @@ An upstream option struct is a plain object on the namespaced surface
 ([ADR 0001](docs/adr/0001-thin-generic-wrapper.md)): `usvg.Options`,
 `usvg.WriteOptions`. A struct with `Default` that a listed member takes by
 `&` is one (`Tree::from_data(&Options)`), and `Config::option_objects` lists
-any other; then `napi_gen::emit::option_object` makes each one an input-only
+any other; then `napi_gen::option::option_object` makes each one an input-only
 `#[napi(object, object_to_js = false)]` with every field optional, plus a
 `to_upstream(&self) -> Result<Upstream>` that starts from upstream's
 `Default` and overrides only the fields JS provided. A field left out, or
@@ -278,7 +279,7 @@ hooks:
 - **Index-bounded fields** (`Config::index_bounded`): a `u8` field indexing an
   upstream `static` table without a bounds check, by its name suffix and the
   table (`*_precision` and `POW_VEC`). It is clamped to the table's last index,
-  read off the table by `emit::index_bounds`, and the build fails when the
+  read off the table by `option::index_bounds`, and the build fails when the
   suffix matches nothing (`Config::index_bounded: _precision matched nothing`).
 
 An argument `&O` of a listed option struct takes the object, optional: left

@@ -49,6 +49,7 @@ pub mod class;
 pub mod dispose;
 pub mod emit;
 pub mod generate;
+pub mod option;
 pub mod project;
 pub mod shape;
 pub mod sources;
@@ -90,7 +91,7 @@ pub struct Config {
     pub hand_written: &'static [HandWritten],
     /// Index-bounded fields: a `u8` option field indexing an upstream table
     /// without a bounds check, by its name suffix, and the `static` table it
-    /// indexes. Clamped to the table's last index (see [`emit::index_bounds`]).
+    /// indexes. Clamped to the table's last index (see [`option::index_bounds`]).
     pub index_bounded: &'static [(&'static str, &'static str)],
     /// Fields an upstream invariant keeps non-empty, which upstream code
     /// then indexes unchecked: `(type, field)`, a list field of a data type.
@@ -99,7 +100,7 @@ pub struct Config {
     /// that code. The build fails when an entry names no such input field.
     pub non_empty: &'static [(&'static str, &'static str)],
     /// Upstream option structs mirrored as plain objects on the namespaced
-    /// surface ([`emit::option_object`]): every field optional, and what is
+    /// surface ([`option::option_object`]): every field optional, and what is
     /// left out keeps the struct's `Default`. Beside the ones derived: a
     /// struct with `Default` that a listed member of a discovered crate takes
     /// by `&` needs no entry. A struct listed without `Default` is reported

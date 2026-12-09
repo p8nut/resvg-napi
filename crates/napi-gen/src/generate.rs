@@ -26,6 +26,7 @@ use syn::Item;
 
 use crate::class::{Classes, Source as ClassSource};
 use crate::emit::*;
+use crate::option::{index_bounds, option_object};
 use crate::shape::*;
 use crate::sources::*;
 use crate::vocab::*;

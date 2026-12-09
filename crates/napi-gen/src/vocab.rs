@@ -604,7 +604,7 @@ pub enum Reason {
     /// A data member whose type has no JS form.
     Member,
     /// A data member left out by `Config::not_data` (a conversion such as
-    /// `to_tiny_skia`), whatever its type.
+    /// a `to_<other crate>` method), whatever its type.
     NotData,
     /// A data member holding a tree node (`Config::node_types`): the node's
     /// handle class is how JS reaches one, not a data member.

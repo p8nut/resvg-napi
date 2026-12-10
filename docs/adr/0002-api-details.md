@@ -327,7 +327,10 @@ an earlier version had says where it went instead, from
   their members, and a `usvg.FontKey` has none JS reads: `tree.font(db)`
   compiled and threw at run time. Every class declares `#private`, as `tsc`
   does for a class with private fields, so only an instance of the class
-  itself is one, as napi checks at run time.
+  itself is one, as napi checks at run time. TypeScript never assigns one
+  `#private` class to another declared elsewhere, so two installed copies of
+  resvg-napi (or its `.d.ts` and a separate declaration of the same API) are
+  not type-compatible: an instance of one is not a class of the other.
 - **`filtra_types`** is the crate usvg 0.51 re-exports as
   `usvg::filtra_types`, its filter graph. It is a namespace of its own, as
   every crate is (Q21), and its generic types are read as one instantiation,

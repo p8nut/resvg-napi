@@ -400,6 +400,15 @@ impl Config {
         })
     }
 
+    /// The JS name of the type `name` of the source reached by `root`:
+    /// `ns.Name`, or the bare name when it has no namespace.
+    pub fn js_name(&self, root: &str, name: &str) -> String {
+        match self.namespace_of(root) {
+            Some(ns) => format!("{ns}.{name}"),
+            None => name.to_string(),
+        }
+    }
+
     /// The crates of one role, in their order.
     pub fn crates_of(&self, role: Role) -> impl Iterator<Item = &'static Crate> {
         self.crates.iter().filter(move |c| c.role == role)

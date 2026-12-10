@@ -655,6 +655,8 @@ export declare namespace toy {
   export class Dictionary {
     #private
     /**
+     * Creates a `toy.Dictionary` from `load`.
+     *
      * `load` is the value itself: upstream takes a closure that returns it,
      * and JS passes the value, built before the call.
      */

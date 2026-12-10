@@ -2672,6 +2672,8 @@ export declare namespace usvg {
   export class FontdbResolver {
     #private
     /**
+     * Creates a `usvg.FontdbResolver` from `load`.
+     *
      * `load` is the value itself: upstream takes a closure that returns it,
      * and JS passes the value, built before the call.
      * It is shared as it is now: a change made to `load` later copies it

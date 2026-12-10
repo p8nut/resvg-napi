@@ -2451,6 +2451,8 @@ impl ToyDictionary {
 }
 #[napi(namespace = "toy")]
 impl ToyDictionary {
+    #[doc = " Creates a `toy.Dictionary` from `load`."]
+    #[doc = ""]
     #[doc = " `load` is the value itself: upstream takes a closure that returns it,"]
     #[doc = " and JS passes the value, built before the call."]
     #[napi(constructor)]

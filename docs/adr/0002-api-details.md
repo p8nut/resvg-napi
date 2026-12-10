@@ -327,10 +327,14 @@ an earlier version had says where it went instead, from
   their members, and a `usvg.FontKey` has none JS reads: `tree.font(db)`
   compiled and threw at run time. Every class declares `#private`, as `tsc`
   does for a class with private fields, so only an instance of the class
-  itself is one, as napi checks at run time. TypeScript never assigns one
-  `#private` class to another declared elsewhere, so two installed copies of
-  resvg-napi (or its `.d.ts` and a separate declaration of the same API) are
-  not type-compatible: an instance of one is not a class of the other.
+  itself is one, as napi checks at run time. This mirrors Rust, whose
+  types are nominal: distinct per crate path (`tiny_skia::Color` is not
+  `svgtypes::Color`), and two versions of a crate do not mix. So here too:
+  TypeScript never assigns one `#private` class to another declared
+  elsewhere, so two installed copies of resvg-napi do not mix, and neither
+  do `index.d.ts` and the wasm package's own declarations
+  (`resvg-napi.wasi.d.cts`). `resvg-napi-wasm32-wasi` is an internal
+  platform package: import types from `resvg-napi`.
 - **`filtra_types`** is the crate usvg 0.51 re-exports as
   `usvg::filtra_types`, its filter graph. It is a namespace of its own, as
   every crate is (Q21), and its generic types are read as one instantiation,

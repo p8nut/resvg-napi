@@ -36,8 +36,9 @@ guarded by default. **`resvg-napi`** is the crates themselves, one namespace
 per crate (`usvg`, `resvg`, `tiny_skia`, `fontdb`, `svgtypes`, `filtra_types`), mirroring
 their Rust API: read the Rust docs, call the same names in camelCase.
 `index.d.ts` is the reference: it is generated, so it cannot drift. What
-follows is the map. Coming from 0.9's `Resvg` class? See [Upgrading from
-0.9](#upgrading-from-09).
+follows is the map. Coming from 0.15? The resolvers, the font database and
+the filter types moved: see [Upgrading from 0.15](#upgrading-from-015).
+Coming from 0.9's `Resvg` class? See [Upgrading from 0.9](#upgrading-from-09).
 
 ## Helpers
 
@@ -344,10 +345,31 @@ name `fontFamily` takes), `postScriptName`, `weight`, `style` (`'normal' |
 reaches fonts through a resolver made over the database
 (`new usvg.FontdbResolver(db)`, `new guard.FontResolver(db)`), which shares
 it rather than copying it; writing to the database afterwards copies it
-first, so the resolver keeps the faces it was made with. A glyph's `font` is
-an opaque `usvg.FontKey`: `tree.font(key)` is the `usvg.FontData` that drew
-it, `asBytes()` its bytes. The helpers' `pendingFonts` names the families a document wanted
-and did not get; `pendingImages` does the same for hrefs.
+first, so the resolver keeps the faces it was made with.
+`usvg.FontdbResolver.system()` is one over the system fonts, scanned the
+first time text needs a face. A glyph's `font` is an opaque `usvg.FontKey`:
+`tree.font(key)` is the `usvg.FontData` that drew it, `asBytes()` its bytes,
+`index` the face in a collection.
+
+```js
+const n = tree.nodeById('title')
+if (n?.kind === 'text') {
+  for (const span of n.value.layouted()) {
+    for (const glyph of span.positionedGlyphs) {
+      tree.font(glyph.font)?.asBytes()   // the font file that drew this glyph
+    }
+  }
+}
+```
+
+The helpers' `pendingFonts` names the families a document wanted and did not
+get; `pendingImages` does the same for hrefs. It lists named families only: a
+generic one (`serif`, `monospace`...) whose face the database lacks draws
+nothing and is only logged (`No match for 'serif' font-family`). The helpers'
+system database points each generic family to an installed face; on a
+`fontdb.Database` of your own, set them with `setSerifFamily(name)`,
+`setSansSerifFamily`, `setMonospaceFamily`, `setCursiveFamily` and
+`setFantasyFamily`.
 
 A face is named by its `fontdb.ID` (`face.id`): `db.face(id)`,
 `removeFace(id)`, `withFaceData(id)` (`[bytes, index]`), `faceSource(id)`.
@@ -595,29 +617,83 @@ rather than claiming `'native'`.
 ## Upgrading from 0.15
 
 0.16 is resvg 0.51, which moved the resolvers and the font database out of
-the parse options and the filter graph into a crate of its own.
+the parse options, and the filter graph into a crate of its own.
 
 - `usvg.Options`' `fontdb`, `imageHrefResolver` and `fontResolver` are gone.
   The resolvers are the parse's third argument, `usvg.Resolvers`
   (`{ imageHref, font }`), and the database belongs to the font resolver:
   `usvg.Tree.fromStr(svg, opts, { font: new usvg.FontdbResolver(db) })`, or
-  `new guard.FontResolver(db)` to collect the misses. With no font resolver,
-  text does not render, as with no database before.
+  `usvg.FontdbResolver.system()`, or `new guard.FontResolver(db)` to collect
+  the misses. With no font resolver, text does not render, as with no
+  database before.
+- An option object throws a `TypeError` on a key it does not have, where 0.15
+  ignored it: `usvg.Tree.fromStr(svg, { fontdb: db })` says where `fontdb`
+  went instead of parsing with no fonts.
 - `new guard.FontResolver()` takes the database: `new guard.FontResolver(db)`.
-- A glyph's `font` is a `usvg.FontKey`, not a `fontdb.ID`. Its bytes are
-  `tree.font(glyph.font)?.asBytes()`.
-- The filter types (`usvg.filter.Primitive`, the `Kind*`, `FilterImage`...)
-  are `filtra_types.*`, and `filter.primitives()` is `filter.nodes()`, a
-  list of `filtra_types.Node` (`primitive`, `inputs`, `subregion`...).
 - The async parses take the signal last, after the resolvers:
   `fromStrAsync(svg, opts, resolvers, signal)`. A signal in the resolvers'
   place throws a `TypeError`.
 - The helpers' signatures are the same, but their `fontdb` option is gone:
   passing it throws a `TypeError`. Pass `fonts` (a `fontdb.Database`).
+- The helpers' default `fontFamily` is `sans-serif`, not usvg's
+  `Times New Roman`, and their system database points each generic family
+  whose face is missing to an installed one, so unstyled text draws on a
+  machine without Times New Roman.
 - `usvg.Tree.fontdb()` is gone, with no replacement: read fonts through
-  `tree.font(key)`. `usvg.FilterImage` and its `root` are gone with
-  upstream's `filter::Image`: an `feImage` primitive is
-  `{ type: 'image', value }`, `value` the `usvg.Group` it draws.
+  `tree.font(key)`. A glyph's `font` is a `usvg.FontKey`, not a `fontdb.ID`:
+  its bytes are `tree.font(glyph.font)?.asBytes()` ([Fonts](#fonts)). Its
+  family, where 0.15 read `tree.fontdb().face(glyph.font)`, comes from the
+  bytes:
+
+```js
+const data = tree.font(glyph.font)
+const faces = new fontdb.Database()
+faces.loadFontData(data.asBytes())
+faces.faces().find((face) => face.index === data.index)?.families[0][0]   // 'DejaVu Sans'
+```
+
+The filter types are in `filtra_types`. `filter.primitives()` is
+`filter.nodes()`, and the graph changed, not only the names:
+
+- A primitive's kind is `node.primitive`, the same `{ type, value }` union
+  (0.15's `primitive.kind`).
+- The inputs are `node.inputs`, in order, out of each kind's `input`,
+  `input1`, `input2` and `Merge`'s `inputs`. A result is no longer a name: an
+  input names an earlier node by its index in `nodes()`,
+  `{ type: 'result', value: 0 }`. An omitted `in` is written out: the node
+  before, or `sourceGraphic` for the first.
+- `node.subregion` holds only the declared `x`, `y`, `width` and `height`,
+  each optional; 0.15's `primitive.rect` was the resolved
+  `tiny_skia.NonZeroRect`. The filter's region is still `filter.rect()`.
+- Filter colours are `filtra_types.Color`, `{ r, g, b, a }` from 0 to 1,
+  where 0.15 used `usvg.Color`, `{ red, green, blue }` from 0 to 255.
+
+| 0.15 | 0.16 |
+|---|---|
+| `usvg.Primitive` (`kind`, `result`, `rect`, `colorInterpolation`) | `filtra_types.Node` (`primitive`, `inputs`, `subregion`, `colorInterpolation`, now with `'auto'`) |
+| `usvg.Kind` · `KindBlend` ... `KindTurbulence` | `filtra_types.Primitive` · `PrimitiveBlend` ... `PrimitiveTurbulence`, same 17 tags |
+| `usvg.KindImage` (`value` a `usvg.FilterImage`, its `root`) | `filtra_types.PrimitiveImage` (`value` the `usvg.Group`) |
+| `usvg.KindMerge` · `KindTile` (`value` a `usvg.Merge` · `usvg.Tile`) | `filtra_types.PrimitiveMerge` · `PrimitiveTile`, no `value` |
+| `usvg.Input` · `InputPlain` · `InputReference` (`{ type: 'reference', value: name }`) | `filtra_types.Input` · `InputPlain` · `InputResult` (`{ type: 'result', value: index }`) |
+| `usvg.ColorMatrix` (`input`, `kind`) · `ColorMatrixKind` | `filtra_types.ColorMatrix`, the union itself |
+| `usvg.ColorMatrixKindPlain` · `…Matrix` · `…Saturate` · `…HueRotate` | `filtra_types.ColorMatrixPlain` · `…Matrix` · `…Saturate` · `…HueRotate` |
+| `usvg.ComponentTransfer` (`funcR`, `funcG`, `funcB`, `funcA`) | `filtra_types.ComponentTransfer` (`red`, `green`, `blue`, `alpha`) |
+| `usvg.ConvolveMatrix` (`matrix`) · `ConvolveMatrixData` (`columns`, `rows`, `data`...) | `filtra_types.ConvolveMatrix` (`orderX`, `orderY`, `kernel`, `targetX?`, `targetY?`, `divisor?`, `kernelUnitLength?`) |
+| `usvg.DisplacementMap` (`xChannelSelector`, `yChannelSelector`) | `filtra_types.DisplacementMap` (`xChannel`, `yChannel`) |
+| `usvg.DiffuseLighting` · `SpecularLighting`, plain objects | `filtra_types.DiffuseLighting` · `SpecularLighting`, classes (getters, `kernelUnitLength` added) |
+| `usvg.LightSource` · `LightSourceDistantLight` · `…PointLight` · `…SpotLight` (`type: 'distantLight'`...) | `filtra_types.LightSource` · `LightSourceDistant` · `…Point` · `…Spot` (`type: 'distant'`...) |
+| `usvg.TurbulenceKind` | `filtra_types.TurbulenceType` (still `turbulence.kind`) |
+| `usvg.Blend` · `Composite` · `CompositeOperator` (`…Plain`, `…Arithmetic`) · `DropShadow` · `Flood` · `GaussianBlur` · `Morphology` · `MorphologyOperator` · `Offset` · `DistantLight` · `PointLight` · `SpotLight` · `EdgeMode` · `ColorChannel` · `TransferFunction` (`…Plain`, `…Table`, `…Discrete`, `…Linear`, `…Gamma`) | the same names in `filtra_types`, with no `input` fields; `Blend` adds `noComposite` (its `mode` a `filtra_types.BlendMode`, with no `'plusLighter'`), `GaussianBlur` adds `edgeMode`, `EdgeMode` adds `'mirror'` |
+
+`filtra_types.FilterFunction*` and `Subregion` are new. `usvg.Filter`
+keeps its name, `id()` and `rect()`.
+
+```ts
+for (const node of filter.nodes()) {
+  if (node.primitive.type === 'offset') node.primitive.value   // { dx, dy }
+  node.inputs                                                  // [{ type: 'result', value: 0 }]
+}
+```
 
 ## Upgrading from 0.12
 

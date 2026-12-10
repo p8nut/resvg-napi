@@ -246,6 +246,67 @@ test('system fonts: scanned once per binding, sync or async', async () => {
   await assert.rejects(createHelpers(counted().binding).systemFontsAsync(ac.signal));
 });
 
+const GENERICS = ['serif', 'sansSerif', 'monospace', 'cursive', 'fantasy'];
+const resolves = (db, family) => db.query({ families: [family] }) !== null;
+
+/** `binding`, its "system" scan loading `fonts` (buffers) instead. */
+function scanning(fonts) {
+  const Real = binding.fontdb.Database;
+  function Database() {
+    const db = new Real();
+    db.loadSystemFonts = () => { for (const f of fonts) db.loadFontData(f); };
+    db.loadSystemFontsAsync = async () => db.loadSystemFonts();
+    return db;
+  }
+  Object.defineProperty(Database, Symbol.hasInstance, { value: (v) => v instanceof Real });
+  return { ...binding, fontdb: { ...binding.fontdb, Database } };
+}
+
+test('system fonts: every generic family resolves to an installed face', async () => {
+  // This machine's fonts, whatever they are.
+  const raw = new fontdb.Database();
+  raw.loadSystemFonts();
+  const db = systemFonts();
+  for (const type of GENERICS) {
+    if (!db.isEmpty()) assert.ok(resolves(db, { type }), type);
+    // One that resolved already is left alone.
+    if (resolves(raw, { type })) assert.equal(db.familyName({ type }), raw.familyName({ type }), type);
+  }
+  raw.dispose();
+  // A system with one family: every generic is pointed to it, sync or async.
+  const sync = createHelpers(scanning([FONT])).systemFonts();
+  const async = await createHelpers(scanning([FONT])).systemFontsAsync();
+  for (const one of [sync, async]) {
+    for (const type of GENERICS) assert.equal(one.familyName({ type }), 'IBM Plex Sans', type);
+  }
+  // A system with none (WASI): nothing to point to, nothing thrown.
+  assert.ok(createHelpers(scanning([])).systemFonts().isEmpty());
+});
+
+test('fontFamily: the sans-serif family of the fonts by default', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text x="2" y="15">hi</text></svg>';
+  // usvg's default, Times New Roman, is no longer what an unstyled text asks for.
+  const db = systemFonts();
+  if (!db.isEmpty()) {
+    const { tree, pendingFonts } = parse(svg);
+    assert.deepEqual(pendingFonts, []);
+    assert.equal(tree.root().children()[0]?.kind, 'text');
+  }
+  const own = new fontdb.Database();
+  own.loadFontData(FONT);
+  own.setSansSerifFamily('IBM Plex Sans');
+  for (const parsed of [parse(svg, { fonts: own }), { tree: guardedParse(binding, { fonts: own })(svg), pendingFonts: [] }]) {
+    assert.deepEqual(parsed.pendingFonts, []);
+    assert.equal(parsed.tree.root().children()[0]?.kind, 'text');
+  }
+  // One given is used as it is.
+  assert.deepEqual(parse(svg, { fonts: own, fontFamily: 'Nope Sans' }).pendingFonts, ['Nope Sans']);
+  // A sans-serif family with no face in the fonts: usvg's default stays.
+  own.setSansSerifFamily('Nope Sans');
+  assert.deepEqual(parse(svg, { fonts: own }).pendingFonts, ['Times New Roman']);
+  own.dispose();
+});
+
 test('createHelpers: an explicit binding, and a refusal without one', () => {
   assert.throws(() => createHelpers(), TypeError);
   assert.throws(() => createHelpers({ usvg }), TypeError);

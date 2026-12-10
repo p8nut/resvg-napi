@@ -54,6 +54,12 @@ export interface ParseOptions extends usvg.Options {
      */
     fonts?: fontdb.Database | Array<string | Uint8Array>;
     /**
+     * The family used where the SVG names none: a family name, not a CSS list.
+     * Default: the sans-serif family of `fonts` (`familyName({ type:
+     * 'sansSerif' })`) when it has a face, else usvg's, Times New Roman.
+     */
+    fontFamily?: string;
+    /**
      * The image resolver (`usvg.Resolvers.imageHref`). Default: a fresh
      * `guard.ImageHrefResolver` reading `images` and `resourcesRoot`.
      */
@@ -169,9 +175,16 @@ export interface Helpers {
      * `render` of your own.
      */
     fitTextWidths(svg: string, options?: ParseOptions | ((svg: string) => Renderer)): FitResult;
-    /** The shared system fonts, scanned on the first call. */
+    /**
+     * The shared system fonts, scanned on the first call. Each generic family
+     * (`serif`, `sans-serif`, `monospace`, `cursive`, `fantasy`) whose family
+     * is not installed is pointed to one that is.
+     */
     systemFonts(): fontdb.Database;
-    /** The shared system fonts, scanned on a worker thread. A signal abandons the wait. */
+    /**
+     * The shared system fonts, scanned on a worker thread, generic families as
+     * `systemFonts()` sets them. A signal abandons the wait.
+     */
     systemFontsAsync(signal?: AbortSignal): Promise<fontdb.Database>;
 }
 /** What fitting reads of a parsed `usvg.Tree`. */
@@ -220,6 +233,12 @@ export interface FitResult {
  */
 export type GuardedParseOptions = usvg.Options & Pick<guard.ImageHrefResolverOptions, 'images' | 'resourcesRoot'> & {
     fonts?: fontdb.Database;
+    /**
+     * The family used where the SVG names none: a family name, not a CSS
+     * list. Default: the sans-serif family of `fonts` when it has a face,
+     * else usvg's, Times New Roman.
+     */
+    fontFamily?: string;
 };
 /**
  * The canvas cap the helpers default to: 2^26 px, an 8192x8192 canvas or

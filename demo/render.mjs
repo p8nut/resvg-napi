@@ -140,7 +140,9 @@ if (strict) {
   // Deliberately not "ignore everything from usvg::text": a shaping failure or a
   // malformed `font-size` comes from the same module and is a defect. These are
   // the two font-*selection* messages, matched as written.
-  const environmental = /usvg::text: (No match for .* font-family|Fallback from .* to )/;
+  // usvg 0.51 moved them into submodules (`usvg::text::layout`,
+  // `usvg::text::fontdb`): match the module and any below it.
+  const environmental = /usvg::text(::\w+)*: (No match for .* font-family|Fallback from .* to )/;
   const defects = logs.filter((l) => !environmental.test(l));
   if (pendingFonts.length) {
     console.log(`  note: ${pendingFonts.length} font(s) this machine does not have: ${pendingFonts.join(', ')}`);

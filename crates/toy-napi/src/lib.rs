@@ -525,6 +525,8 @@ pub struct ToyOriginPinned {
     )>,
 }
 #[doc = " `PaintError::OutOfBounds`."]
+#[doc = ""]
+#[doc = " The point is off the canvas."]
 #[napi(object, js_name = "PaintErrorOutOfBounds", namespace = "toy")]
 #[derive(Clone)]
 pub struct ToyPaintErrorOutOfBounds {
@@ -542,6 +544,8 @@ pub struct ToyShadePlain {
     pub r#type: String,
 }
 #[doc = " `Shade::Named`."]
+#[doc = ""]
+#[doc = " A named colour."]
 #[napi(object, js_name = "ShadeNamed", namespace = "toy")]
 #[derive(Clone)]
 pub struct ToyShadeNamed {
@@ -695,10 +699,15 @@ pub type FxInputUnion = Either<FxInputPlain, FxInputResult>;
 pub struct FxLink {
     pub act: FxActUnion,
     pub inputs: Vec<FxInputUnion>,
+    #[doc = " Where the act centres, or the middle: an optional integer."]
     pub target: Option<i32>,
+    #[doc = " How many times it repeats, or once."]
     pub repeat: Option<u32>,
+    #[doc = " Whether it keeps alpha, or as the act decides."]
     pub keep_alpha: Option<bool>,
+    #[doc = " Its unit, or the grid's: an optional pair."]
     pub unit: Option<(f64, f64)>,
+    #[doc = " How often it runs, or once."]
     pub rate: Option<FxFxRate>,
 }
 #[doc = " A grid of one-byte cells, row by row: a class of a crate read for its"]
@@ -2326,6 +2335,9 @@ impl ToyUpper {
     }
     #[doc = " The prefix made only once it is needed: a zero-input closure, which"]
     #[doc = " JS hands its result instead."]
+    #[doc = ""]
+    #[doc = " `prefix` is the value itself: upstream takes a closure that returns it,"]
+    #[doc = " and JS passes the value, built before the call."]
     #[napi]
     #[allow(clippy::redundant_closure)]
     pub fn prefixed(prefix: String) -> Result<Self, String> {
@@ -2439,7 +2451,10 @@ impl ToyDictionary {
 }
 #[napi(namespace = "toy")]
 impl ToyDictionary {
-    #[doc = " Loads its words with `load`, once, the first time it spells."]
+    #[doc = " Creates a `toy.Dictionary` from `load`."]
+    #[doc = ""]
+    #[doc = " `load` is the value itself: upstream takes a closure that returns it,"]
+    #[doc = " and JS passes the value, built before the call."]
     #[napi(constructor)]
     #[allow(clippy::redundant_closure)]
     pub fn new(load: &ToyWords) -> Result<Self, String> {
@@ -3069,6 +3084,7 @@ impl ToyEntry {
 }
 #[napi(namespace = "toy")]
 impl ToyEntry {
+    #[doc = " Replaced by `push_entry`, whatever it was."]
     #[napi(getter)]
     pub fn key(&self) -> Result<ToyKey, String> {
         let __inner = self.inner.get("Entry")?;
@@ -3078,6 +3094,7 @@ impl ToyEntry {
             ToyKey::__from(v.key)
         })
     }
+    #[doc = " Where its bytes come from: an input enum."]
     #[napi(getter)]
     pub fn origin(
         &self,
@@ -3098,6 +3115,8 @@ impl ToyEntry {
             v.index
         })
     }
+    #[doc = " Names with a direction, a list of pairs. Never empty: the toy"]
+    #[doc = " binding says so (`Config::non_empty`)."]
     #[napi(getter)]
     pub fn names(&self) -> Result<Vec<(String, ToyDirection)>, String> {
         let __inner = self.inner.get("Entry")?;
@@ -3129,6 +3148,7 @@ impl ToyEntry {
             ToyDirection::from(v.direction)
         })
     }
+    #[doc = " A number newtype."]
     #[napi(getter)]
     pub fn min_len(&self) -> Result<u32, String> {
         let __inner = self.inner.get("Entry")?;
@@ -3181,6 +3201,7 @@ impl ToyFrame {
             v.shades().iter().map(toy_shade_to_js).collect()
         })
     }
+    #[doc = " What the frame holds: the layer `inset` (the dot `i`)."]
     #[napi(getter)]
     pub fn content(&self) -> Result<ToyContentUnion, String> {
         let __inner = self.inner.get("Frame")?;
@@ -3192,6 +3213,7 @@ impl ToyFrame {
             )
         })
     }
+    #[doc = " The frame behind this one, if any."]
     #[napi(getter)]
     pub fn backdrop(&self) -> Result<Option<ToyFrame>, String> {
         let __inner = self.inner.get("Frame")?;
@@ -3201,6 +3223,7 @@ impl ToyFrame {
             v.backdrop().map(|x| ToyFrame::wrap(x.as_ref().clone()))
         })
     }
+    #[doc = " An `f64`, read as it is: `0.1`, not the `f32` nearest it."]
     #[napi(getter)]
     pub fn zoom(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Frame")?;
@@ -3210,6 +3233,7 @@ impl ToyFrame {
             v.zoom()
         })
     }
+    #[doc = " A list of `f64`, read as they are."]
     #[napi(getter)]
     pub fn weights(&self) -> Result<Vec<f64>, String> {
         let __inner = self.inner.get("Frame")?;
@@ -3219,6 +3243,7 @@ impl ToyFrame {
             v.weights().to_vec()
         })
     }
+    #[doc = " An `i16`, widened to a JS number."]
     #[napi(getter)]
     pub fn tilt(&self) -> Result<i32, String> {
         let __inner = self.inner.get("Frame")?;
@@ -3228,6 +3253,8 @@ impl ToyFrame {
             i32::from(v.tilt())
         })
     }
+    #[doc = " Four ASCII bytes, an OpenType-like tag: a string in JS once the toy"]
+    #[doc = " binding lists `[u8; 4]` (`Config::tag4_types`)."]
     #[napi(getter)]
     pub fn code(&self) -> Result<String, String> {
         let __inner = self.inner.get("Frame")?;

@@ -230,6 +230,21 @@ function fontsAndFilters(tree: usvg.Tree, resolvers: usvg.Resolvers): void {
     // @ts-expect-error a key has no constructor: only a glyph hands one out
     void new usvg.FontKey();
   }
+  // Classes are nominal (`#private`, scripts/dts-aliases.mts): an instance of
+  // another class, which napi refuses at runtime, does not compile either,
+  // though a `fontdb.Database` has every member a `usvg.FontKey` has.
+  const db = new fontdb.Database();
+  // @ts-expect-error a database is not a font key
+  void tree.font(db);
+  // @ts-expect-error a transform is not a font key
+  void tree.font(tiny_skia.Transform.identity());
+  // @ts-expect-error a database is not a resolver: wrap it, `new usvg.FontdbResolver(db)`
+  void usvg.Tree.fromStr('<svg/>', {}, { font: db });
+  // @ts-expect-error nor is a plain object one
+  const fake: usvg.FontKey = {};
+  void fake;
+  const resolver: usvg.FontdbResolver = new usvg.FontdbResolver(db);
+  void usvg.Tree.fromStr('<svg/>', {}, { font: resolver });
   for (const filter of tree.filters()) {
     for (const n of filter.nodes()) {
       const graph: filtra_types.Node = n;

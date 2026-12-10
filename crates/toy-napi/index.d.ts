@@ -155,6 +155,7 @@ export declare namespace alt {
    * A `toy::alt::Color`, held by value.
    */
   export class Color {
+    #private
     constructor(red: number, green: number, blue: number)
     static black(): Color
     /** Pure red: a static named like a field, as upstream crates have. */
@@ -202,6 +203,7 @@ export declare namespace dep {
    * A `toy_dep::Area`, held by value.
    */
   export class Area {
+    #private
     private constructor()
     /** None when it is empty. */
     static fromXywh(x: number, y: number, width: number, height: number): dep.Area | null
@@ -229,6 +231,7 @@ export declare namespace dep {
    * A `toy_dep::Cell`, held by value.
    */
   export class Cell {
+    #private
     constructor(value: number)
     value(): number
     /** Whether the cell is set: reached through `Cell` alone. */
@@ -255,6 +258,7 @@ export declare namespace dep {
    * A shared `toy_dep::Grid`, copied on the first write while shared.
    */
   export class Grid {
+    #private
     /** A `width` x `height` grid of empty cells; none when either is zero. */
     constructor(width: number, height: number)
     width(): number
@@ -290,6 +294,7 @@ export declare namespace dep {
    * A `toy_dep::Mark`, held by value.
    */
   export class Mark {
+    #private
     private constructor()
     flipped(): dep.Mark
     get on(): boolean
@@ -381,10 +386,15 @@ export declare namespace fx {
   export interface Link {
     act: fx.Act
     inputs: Array<fx.Input>
+    /** Where the act centres, or the middle: an optional integer. */
     target?: number
+    /** How many times it repeats, or once. */
     repeat?: number
+    /** Whether it keeps alpha, or as the act decides. */
     keepAlpha?: boolean
+    /** Its unit, or the grid's: an optional pair. */
     unit?: [number, number]
+    /** How often it runs, or once. */
     rate?: fx.FxRate
   }
   /** Any variant of `Tone`. */
@@ -408,6 +418,7 @@ export declare namespace hand {
    * beside the toy's own spellers, which are derived.
    */
   export class Quiet {
+    #private
     constructor()
     /**
      * Every later call throws `Disposed`, and so does passing it to a
@@ -424,6 +435,7 @@ export declare namespace hand {
    * `toy.ReportOptions.finish`.
    */
   export class Shout {
+    #private
     constructor()
     /**
      * Every later call throws `Disposed`, and so does passing it to a
@@ -440,6 +452,7 @@ export declare namespace hand {
 export declare namespace toy {
   /** Read-only handle on a `toy::Album`. */
   export class Album {
+    #private
     private constructor()
     frames(): Array<toy.Frame>
     /** The first frame. */
@@ -467,6 +480,7 @@ export declare namespace toy {
    * instance spent: every later call throws.
    */
   export class Bag {
+    #private
     /** An empty bag called `label`. */
     constructor(label: string)
     label(): string
@@ -495,6 +509,7 @@ export declare namespace toy {
    * instance spent: every later call throws.
    */
   export class Canvas {
+    #private
     /** `None` when a side is zero. */
     constructor(width: number, height: number)
     /** From `"<width>x<height>"`. */
@@ -580,6 +595,7 @@ export declare namespace toy {
    * A `toy::Color`, held by value.
    */
   export class Color {
+    #private
     private constructor()
     static fromRgb(r: number, g: number, b: number): Color
     red(): number
@@ -605,6 +621,7 @@ export declare namespace toy {
    * A shared, read-only `toy::Counter`.
    */
   export class Counter {
+    #private
     constructor(options?: toy.Options | undefined | null)
     label(): string
     step(): number
@@ -636,7 +653,13 @@ export declare namespace toy {
    * A shared, read-only `toy::Dictionary`.
    */
   export class Dictionary {
-    /** Loads its words with `load`, once, the first time it spells. */
+    #private
+    /**
+     * Creates a `toy.Dictionary` from `load`.
+     *
+     * `load` is the value itself: upstream takes a closure that returns it,
+     * and JS passes the value, built before the call.
+     */
     constructor(load: toy.Words)
     /** Over words loaded already, shared rather than copied. */
     static of(words: toy.Words): toy.Dictionary
@@ -668,6 +691,7 @@ export declare namespace toy {
    * which it keeps alive. Each call finds it there again.
    */
   export class Dot {
+    #private
     private constructor()
     name(): string
     at(): toy.Vec2
@@ -686,6 +710,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Effect`. */
   export class Effect {
+    #private
     private constructor()
     name(): string
     links(): Array<fx.Link>
@@ -705,13 +730,21 @@ export declare namespace toy {
   }
   /** Read-only view of an `Entry`. */
   export class Entry {
+    #private
     private constructor()
+    /** Replaced by `push_entry`, whatever it was. */
     get key(): toy.Key
+    /** Where its bytes come from: an input enum. */
     get origin(): toy.OriginInline | toy.OriginPath | toy.OriginPinned
     get index(): number
+    /**
+     * Names with a direction, a list of pairs. Never empty: the toy
+     * binding says so (`Config::non_empty`).
+     */
     get names(): Array<[string, toy.Direction]>
     get label(): string
     get direction(): toy.Direction
+    /** A number newtype. */
     get minLen(): number
     get on(): boolean
     /**
@@ -727,14 +760,24 @@ export declare namespace toy {
   }
   /** Read-only view of a `Frame`. */
   export class Frame {
+    #private
     private constructor()
     get layer(): toy.Layer
     get shades(): Array<toy.Shade>
+    /** What the frame holds: the layer `inset` (the dot `i`). */
     get content(): toy.Content
+    /** The frame behind this one, if any. */
     get backdrop(): toy.Frame | null
+    /** An `f64`, read as it is: `0.1`, not the `f32` nearest it. */
     get zoom(): number
+    /** A list of `f64`, read as they are. */
     get weights(): Array<number>
+    /** An `i16`, widened to a JS number. */
     get tilt(): number
+    /**
+     * Four ASCII bytes, an OpenType-like tag: a string in JS once the toy
+     * binding lists `[u8; 4]` (`Config::tag4_types`).
+     */
     get code(): string
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -753,6 +796,7 @@ export declare namespace toy {
    * A `toy::Key`, held by value.
    */
   export class Key {
+    #private
     private constructor()
     static first(): toy.Key
     /** The `Key` as Rust's `Display` writes it. */
@@ -778,6 +822,7 @@ export declare namespace toy {
    * which it keeps alive. Each call finds it there again.
    */
   export class Layer {
+    #private
     private constructor()
     name(): string
     items(): Array<toy.Item>
@@ -798,6 +843,7 @@ export declare namespace toy {
   }
   /** `Origin::Inline`. */
   export class OriginInline {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'inline'
@@ -816,6 +862,7 @@ export declare namespace toy {
   }
   /** `Origin::Pinned`. */
   export class OriginPinned {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'pinned'
@@ -834,6 +881,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Pouch`. */
   export class Pouch {
+    #private
     private constructor()
     owner(): string
     label(): string
@@ -860,6 +908,7 @@ export declare namespace toy {
    * A shared, read-only `toy::Scene`.
    */
   export class Scene {
+    #private
     private constructor()
     /**
      * `root` holding the dot `a`, the layer `inner` (dots `b` and `c`, and
@@ -913,6 +962,7 @@ export declare namespace toy {
   }
   /** Read-only handle on a `toy::Stamp`. */
   export class Stamp {
+    #private
     private constructor()
     /** The name a use refers to it by. */
     id(): string
@@ -935,6 +985,7 @@ export declare namespace toy {
    * A shared `toy::Tally`, copied on the first write while shared.
    */
   export class Tally {
+    #private
     constructor()
     push(name: string): void
     /**
@@ -1021,10 +1072,14 @@ export declare namespace toy {
    * A shared, read-only `toy::Upper`.
    */
   export class Upper {
+    #private
     constructor()
     /**
      * The prefix made only once it is needed: a zero-input closure, which
      * JS hands its result instead.
+     *
+     * `prefix` is the value itself: upstream takes a closure that returns it,
+     * and JS passes the value, built before the call.
      */
     static prefixed(prefix: string): toy.Upper
     prefix(): string
@@ -1048,6 +1103,7 @@ export declare namespace toy {
    * A `toy::Vec2`, held by value.
    */
   export class Vec2 {
+    #private
     constructor(x: number, y: number)
     static zero(): toy.Vec2
     length(): number
@@ -1101,6 +1157,7 @@ export declare namespace toy {
    * A shared, read-only `toy::Words`.
    */
   export class Words {
+    #private
     /**
      * The `from=to` pairs of `text`, separated by spaces: anything else is
      * skipped.
@@ -1318,7 +1375,11 @@ export declare namespace toy {
   export const enum PaintErrorCode {
     OutOfBounds = 'OutOfBounds',
   }
-  /** `PaintError::OutOfBounds`. */
+  /**
+   * `PaintError::OutOfBounds`.
+   *
+   * The point is off the canvas.
+   */
   export interface PaintErrorOutOfBounds {
     /** Discriminant. Narrow on this. */
     type: 'outOfBounds'
@@ -1413,7 +1474,11 @@ export declare namespace toy {
   export const SCALE: number
   /** Any variant of `Shade`. */
   export type Shade = toy.ShadePlain | toy.ShadeNamed
-  /** `Shade::Named`. */
+  /**
+   * `Shade::Named`.
+   *
+   * A named colour.
+   */
   export interface ShadeNamed {
     /** Discriminant. Narrow on this. */
     type: 'named'

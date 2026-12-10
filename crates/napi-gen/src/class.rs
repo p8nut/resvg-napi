@@ -359,6 +359,81 @@ fn thunk(sig: &syn::Signature, ty: &Type) -> Option<Type> {
     inline.chain(clause).find_map(into)
 }
 
+/// The doc of a function whose closure arguments `thunks` JS passes the
+/// value of ([`thunk`], Q41): upstream's, without the paragraphs naming one
+/// of them, which describe the closure (when it runs, what it may do), and
+/// then what JS passes instead. A value of a copy-on-write class is shared
+/// as it is at the call, which those paragraphs could not say.
+///
+/// When the summary (the first paragraph) goes, a constructor or factory
+/// keeps one: `made` is its class's JS name, and the doc opens on what it
+/// creates from the arguments.
+fn thunk_docs(
+    attrs: &[syn::Attribute],
+    thunks: &[(Ident, bool)],
+    made: Option<&str>,
+) -> Vec<TokenStream> {
+    let lines: Vec<String> = attrs
+        .iter()
+        .filter(|a| a.path().is_ident("doc"))
+        .filter_map(|a| match &a.meta {
+            syn::Meta::NameValue(syn::MetaNameValue {
+                value:
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }),
+                ..
+            }) => Some(s.value()),
+            _ => None,
+        })
+        .collect();
+    let named = |p: &[String]| {
+        thunks
+            .iter()
+            .any(|(t, _)| p.iter().any(|l| l.contains(&format!("`{t}`"))))
+    };
+    let mut kept: Vec<String> = Vec::new();
+    let mut first = true;
+    for p in lines.split(|l| l.trim().is_empty()) {
+        if p.is_empty() {
+            continue;
+        }
+        let summary = std::mem::take(&mut first);
+        if named(p) {
+            if summary && let Some(class) = made {
+                let from: Vec<String> = thunks
+                    .iter()
+                    .map(|(t, _)| format!("`{}`", lower_camel(&t.to_string())))
+                    .collect();
+                kept.push(format!(" Creates a `{class}` from {}.", from.join(" and ")));
+            }
+            continue;
+        }
+        if !kept.is_empty() {
+            kept.push(String::new());
+        }
+        kept.extend(p.iter().cloned());
+    }
+    for (t, cow) in thunks {
+        let js = lower_camel(&t.to_string());
+        if !kept.is_empty() {
+            kept.push(String::new());
+        }
+        kept.push(format!(
+            " `{js}` is the value itself: upstream takes a closure that returns it,"
+        ));
+        kept.push(" and JS passes the value, built before the call.".into());
+        if *cow {
+            kept.push(format!(
+                " It is shared as it is now: a change made to `{js}` later copies it"
+            ));
+            kept.push(" first, and is not seen here.".into());
+        }
+    }
+    kept.iter().map(|l| quote!(#[doc = #l])).collect()
+}
+
 /// The closure a callback gets, copying out each input it is handed (bytes,
 /// a string, a number), and the type it returns: the value, or a tuple of
 /// them. `None` when an input has no owned copy here.
@@ -989,10 +1064,8 @@ impl<'a> Classes<'a> {
             // Taken strictly (`napi_support::Strict`): a key it does not
             // read throws instead of setting nothing.
             let ts = format!(
-                "{}.{last} | undefined | null",
-                self.config
-                    .namespace_of(self.sources[s].root)
-                    .unwrap_or_default()
+                "{} | undefined | null",
+                self.config.js_name(self.sources[s].root, last)
             );
             let pre = quote! {
                 let #pat = #pat.map(napi_support::Strict::into_inner);
@@ -1521,6 +1594,9 @@ impl<'a> Classes<'a> {
         // The `&mut` slice the function returns, written by the call
         // (`Classes::plain_slice`): its vector, its class, its type.
         let mut written: Option<(Ident, usize, Box<Type>)> = None;
+        // The closure arguments JS passes the value of (Q41): their name,
+        // and whether that value is a copy-on-write class, shared as it is.
+        let mut thunks: Vec<(Ident, bool)> = Vec::new();
         for input in sig.inputs.iter().skip(usize::from(recv != Recv::None)) {
             let FnArg::Typed(t) = input else { continue };
             let syn::Pat::Ident(p) = &*t.pat else {
@@ -1538,6 +1614,11 @@ impl<'a> Classes<'a> {
                 a.pre.extend(pre);
                 a.pre.push(quote!(let #v = #fwd;));
                 a.fwd.push(quote!(move || #v));
+                let cow = self
+                    .arc_class(ctx, this, None, &x)
+                    .or_else(|| self.class_of(ctx, this, &x))
+                    .is_some_and(|c| self.classes[c].holding == Holding::SharedCow);
+                thunks.push((p.ident.clone(), cow));
                 continue;
             }
             // A callback whose result the function returns (`with_data(id,
@@ -1748,7 +1829,17 @@ impl<'a> Classes<'a> {
         };
         let recv = me.map(|(r, _)| r);
         let params = recv.into_iter().chain(a.params);
-        let mut doc = docs(attrs);
+        let mut doc = if thunks.is_empty() {
+            docs(attrs)
+        } else {
+            // A constructor or factory names the class it creates.
+            let made = this.filter(|_| is_new || factory).map(|c| {
+                let class = &self.classes[c];
+                self.config
+                    .js_name(self.sources[class.source].root, &class.name)
+            });
+            thunk_docs(attrs, &thunks, made.as_deref())
+        };
         if let Some((tmp, ..)) = &written {
             let arg = lower_camel(tmp.to_string().trim_start_matches("__"));
             let note =
@@ -2409,6 +2500,87 @@ mod tests {
         assert_eq!(arg("&Arc<Scene>"), None);
     }
 
+    /// A closure argument JS passes the value of (Q41): upstream's
+    /// paragraphs naming it describe the closure, and go; what JS passes is
+    /// said instead, and for a copy-on-write class that it is shared as it
+    /// is at the call.
+    #[test]
+    fn a_closure_argument_s_doc_says_what_js_passes() {
+        let f: syn::ItemFn = syn::parse_quote! {
+            /// A dictionary.
+            ///
+            /// Loads its words with `load`, the first time it spells.
+            /// If `load` panics, so does every later use.
+            ///
+            /// Respells known words.
+            fn f() {}
+        };
+        let doc = |thunks: &[(Ident, bool)], made: Option<&str>| -> Vec<String> {
+            thunk_docs(&f.attrs, thunks, made)
+                .iter()
+                .map(|t| {
+                    let a: syn::Attribute = syn::parse_quote!(#t);
+                    let syn::Meta::NameValue(nv) = a.meta else {
+                        panic!("a doc attribute")
+                    };
+                    let syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }) = nv.value
+                    else {
+                        panic!("a doc string")
+                    };
+                    s.value()
+                })
+                .collect()
+        };
+        let load = format_ident!("load");
+        assert_eq!(
+            doc(&[(load.clone(), false)], None),
+            [
+                " A dictionary.",
+                "",
+                " Respells known words.",
+                "",
+                " `load` is the value itself: upstream takes a closure that returns it,",
+                " and JS passes the value, built before the call.",
+            ]
+        );
+        let shared = doc(&[(format_ident!("word_list"), true)], None);
+        assert_eq!(
+            shared[shared.len() - 4..],
+            [
+                " `wordList` is the value itself: upstream takes a closure that returns it,",
+                " and JS passes the value, built before the call.",
+                " It is shared as it is now: a change made to `wordList` later copies it",
+                " first, and is not seen here.",
+            ]
+        );
+        // No paragraph names `word_list`: upstream's are kept.
+        assert_eq!(shared[0], " A dictionary.");
+        assert_eq!(shared.len(), 6 + 1 + 4);
+        // A constructor whose summary names the argument keeps a summary:
+        // what it creates, from what.
+        let g: syn::ItemFn = syn::parse_quote! {
+            /// Creates one whose words `load` makes when first needed.
+            ///
+            /// Respells known words.
+            fn g() {}
+        };
+        let lines: Vec<String> = thunk_docs(&g.attrs, &[(load, false)], Some("toy.Dictionary"))
+            .iter()
+            .map(|t| t.to_string())
+            .collect();
+        assert_eq!(
+            lines[..3],
+            [
+                quote!(#[doc = " Creates a `toy.Dictionary` from `load`."]).to_string(),
+                quote!(#[doc = ""]).to_string(),
+                quote!(#[doc = " Respells known words."]).to_string(),
+            ]
+        );
+    }
+
     /// An option object argument is taken strictly: `napi_support::Strict`
     /// refuses a key it does not read, and the call gets what it wraps.
     /// TypeScript still sees the option object.
@@ -2453,6 +2625,40 @@ mod tests {
                 ),
                 quote!(&__opt).to_string(),
             )
+        );
+    }
+
+    /// A source with no namespace names its option object bare in
+    /// TypeScript, not `.Options`.
+    #[test]
+    fn an_option_object_of_no_namespace_is_named_bare() {
+        let files = file("#[derive(Default)] pub struct Options { pub n: u32 }");
+        let modules = BTreeMap::new();
+        let classes = Classes::new(
+            vec![Source {
+                root: "toy",
+                files: &files,
+                modules: &modules,
+            }],
+            Config {
+                option_objects: &["Options"],
+                ..Config::EMPTY
+            },
+        );
+        let ty: Type = syn::parse_str("&Options").unwrap();
+        let (param, ..) = classes
+            .arg(
+                0,
+                None,
+                &format_ident!("opt"),
+                &ty,
+                &BTreeMap::new(),
+                &Vocab::default(),
+            )
+            .expect("an option object argument");
+        assert!(
+            param.to_string().contains("\"Options | undefined | null\""),
+            "{param}"
         );
     }
 

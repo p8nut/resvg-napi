@@ -239,11 +239,17 @@ export declare function takeLogs(): Array<string>
 export declare namespace filtra_types {
   /** Read-only view of a `DiffuseLighting`. */
   export class DiffuseLighting {
+    #private
     private constructor()
+    /** The surface height where the input alpha is 1. */
     get surfaceScale(): number
+    /** The diffuse lighting constant `kd`. */
     get diffuseConstant(): number
+    /** The distance between normal samples as `(dx, dy)`. `None` means one pixel. */
     get kernelUnitLength(): [number, number] | null
+    /** The `lighting-color` property. */
     get lightingColor(): filtra_types.Color
+    /** The light source. */
     get lightSource(): filtra_types.LightSource
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -258,10 +264,15 @@ export declare namespace filtra_types {
   }
   /** Read-only view of a `filtra_types::Node`. */
   export class Node {
+    #private
     private constructor()
+    /** The primitive. */
     get primitive(): filtra_types.Primitive
+    /** The inputs in the order the primitive takes them (`in`, `in2` or the merge nodes). */
     get inputs(): Array<filtra_types.Input>
+    /** The filter primitive subregion. */
     get subregion(): filtra_types.Subregion
+    /** The `color-interpolation-filters` property. */
     get colorInterpolation(): filtra_types.ColorInterpolation
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -276,12 +287,19 @@ export declare namespace filtra_types {
   }
   /** Read-only view of a `SpecularLighting`. */
   export class SpecularLighting {
+    #private
     private constructor()
+    /** The surface height where the input alpha is 1. */
     get surfaceScale(): number
+    /** The specular lighting constant `ks`. */
     get specularConstant(): number
+    /** The exponent of the specular term; larger is shinier. */
     get specularExponent(): number
+    /** The distance between normal samples as `(dx, dy)`. `None` means one pixel. */
     get kernelUnitLength(): [number, number] | null
+    /** The `lighting-color` property. */
     get lightingColor(): filtra_types.Color
+    /** The light source. */
     get lightSource(): filtra_types.LightSource
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -296,16 +314,22 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `Blend`. */
   export interface Blend {
+    /** The blend mode. */
     mode: filtra_types.BlendMode
+    /** The `no-composite` attribute. */
     noComposite: boolean
   }
   /** A blend mode from Compositing and Blending Level 1. */
   export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'colorDodge' | 'colorBurn' | 'hardLight' | 'softLight' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity'
   /** Plain view of a `filtra_types::Color`. */
   export interface Color {
+    /** The red component. */
     r: number
+    /** The green component. */
     g: number
+    /** The blue component. */
     b: number
+    /** The alpha component. */
     a: number
   }
   /** A color or alpha channel of an image. */
@@ -314,13 +338,21 @@ export declare namespace filtra_types {
   export type ColorInterpolation = 'auto' | 'srgb' | 'linearRgb'
   /** Any variant of `ColorMatrix`. */
   export type ColorMatrix = filtra_types.ColorMatrixPlain | filtra_types.ColorMatrixMatrix | filtra_types.ColorMatrixSaturate | filtra_types.ColorMatrixHueRotate
-  /** `ColorMatrix::HueRotate`. */
+  /**
+   * `ColorMatrix::HueRotate`.
+   *
+   * A hue rotation in degrees.
+   */
   export interface ColorMatrixHueRotate {
     /** Discriminant. Narrow on this. */
     type: 'hueRotate'
     value: number
   }
-  /** `ColorMatrix::Matrix`. */
+  /**
+   * `ColorMatrix::Matrix`.
+   *
+   * A 5×4 matrix in row-major order, applied to `[R, G, B, A, 1]`.
+   */
   export interface ColorMatrixMatrix {
     /** Discriminant. Narrow on this. */
     type: 'matrix'
@@ -331,7 +363,11 @@ export declare namespace filtra_types {
     /** Discriminant. Narrow on this. */
     type: 'luminanceToAlpha'
   }
-  /** `ColorMatrix::Saturate`. */
+  /**
+   * `ColorMatrix::Saturate`.
+   *
+   * A saturation adjustment, where 0 is fully desaturated and 1 is unchanged.
+   */
   export interface ColorMatrixSaturate {
     /** Discriminant. Narrow on this. */
     type: 'saturate'
@@ -339,24 +375,37 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `ComponentTransfer`. */
   export interface ComponentTransfer {
+    /** The function applied to red. */
     red: filtra_types.TransferFunction
+    /** The function applied to green. */
     green: filtra_types.TransferFunction
+    /** The function applied to blue. */
     blue: filtra_types.TransferFunction
+    /** The function applied to alpha. */
     alpha: filtra_types.TransferFunction
   }
   /** Plain view of a `Composite`. */
   export interface Composite {
+    /** The compositing operator. */
     operator: filtra_types.CompositeOperator
   }
   /** Any variant of `CompositeOperator`. */
   export type CompositeOperator = filtra_types.CompositeOperatorPlain | filtra_types.CompositeOperatorArithmetic
-  /** `CompositeOperator::Arithmetic`. */
+  /**
+   * `CompositeOperator::Arithmetic`.
+   *
+   * `k1 * i1 * i2 + k2 * i1 + k3 * i2 + k4` per channel.
+   */
   export interface CompositeOperatorArithmetic {
     /** Discriminant. Narrow on this. */
     type: 'arithmetic'
+    /** The `k1` attribute. */
     k1: number
+    /** The `k2` attribute. */
     k2: number
+    /** The `k3` attribute. */
     k3: number
+    /** The `k4` attribute. */
     k4: number
   }
   /** The payload-free variants of `CompositeOperator`. */
@@ -366,99 +415,164 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `ConvolveMatrix`. */
   export interface ConvolveMatrix {
+    /** The number of kernel columns. */
     orderX: number
+    /** The number of kernel rows. */
     orderY: number
+    /** The kernel values in row-major order. */
     kernel: Array<number>
+    /** The divisor. `None` means the sum of the kernel values. */
     divisor?: number
+    /** The value added to each component after dividing. */
     bias: number
+    /** The kernel column over the target pixel. `None` means `order_x / 2`. */
     targetX?: number
+    /** The kernel row over the target pixel. `None` means `order_y / 2`. */
     targetY?: number
+    /** How the input is extended beyond its borders. */
     edgeMode: filtra_types.EdgeMode
+    /** The distance between kernel cells as `(dx, dy)`. `None` means one pixel. */
     kernelUnitLength?: [number, number]
+    /** Whether alpha is left unchanged. */
     preserveAlpha: boolean
   }
   /** Plain view of a `DisplacementMap`. */
   export interface DisplacementMap {
+    /** The displacement scale. */
     scale: number
+    /** The channel of the second input moving pixels along x. */
     xChannel: filtra_types.ColorChannel
+    /** The channel of the second input moving pixels along y. */
     yChannel: filtra_types.ColorChannel
   }
   /** Plain view of a `DistantLight`. */
   export interface DistantLight {
+    /** The direction in the XY plane in degrees, clockwise from the x-axis. */
     azimuth: number
+    /** The direction from the XY plane towards the z-axis in degrees. */
     elevation: number
   }
   /** Plain view of a `DropShadow`. */
   export interface DropShadow {
+    /** The offset along the x-axis. */
     dx: number
+    /** The offset along the y-axis. */
     dy: number
+    /** The blur's standard deviation along the x-axis. */
     stdDevX: number
+    /** The blur's standard deviation along the y-axis. */
     stdDevY: number
+    /** The `flood-color` property. */
     color: filtra_types.Color
+    /** The `flood-opacity` property. */
     opacity: number
   }
   /** How an input is extended beyond its borders (`edgeMode`). */
   export type EdgeMode = 'duplicate' | 'wrap' | 'mirror' | 'none'
   /** Any variant of `FilterFunction`. */
   export type FilterFunction = filtra_types.FilterFunctionBlur | filtra_types.FilterFunctionBrightness | filtra_types.FilterFunctionContrast | filtra_types.FilterFunctionDropShadow | filtra_types.FilterFunctionGrayscale | filtra_types.FilterFunctionHueRotate | filtra_types.FilterFunctionInvert | filtra_types.FilterFunctionOpacity | filtra_types.FilterFunctionSaturate | filtra_types.FilterFunctionSepia
-  /** `FilterFunction::Blur`. */
+  /**
+   * `FilterFunction::Blur`.
+   *
+   * `blur()` with the standard deviation.
+   */
   export interface FilterFunctionBlur {
     /** Discriminant. Narrow on this. */
     type: 'blur'
     value: number
   }
-  /** `FilterFunction::Brightness`. */
+  /**
+   * `FilterFunction::Brightness`.
+   *
+   * `brightness()` with the amount.
+   */
   export interface FilterFunctionBrightness {
     /** Discriminant. Narrow on this. */
     type: 'brightness'
     value: number
   }
-  /** `FilterFunction::Contrast`. */
+  /**
+   * `FilterFunction::Contrast`.
+   *
+   * `contrast()` with the amount.
+   */
   export interface FilterFunctionContrast {
     /** Discriminant. Narrow on this. */
     type: 'contrast'
     value: number
   }
-  /** `FilterFunction::DropShadow`. */
+  /**
+   * `FilterFunction::DropShadow`.
+   *
+   * `drop-shadow()`.
+   */
   export interface FilterFunctionDropShadow {
     /** Discriminant. Narrow on this. */
     type: 'dropShadow'
+    /** The shadow offset along the x-axis. */
     dx: number
+    /** The shadow offset along the y-axis. */
     dy: number
+    /** The standard deviation of the shadow blur. */
     stdDev: number
+    /** The shadow color. */
     color: filtra_types.Color
   }
-  /** `FilterFunction::Grayscale`. */
+  /**
+   * `FilterFunction::Grayscale`.
+   *
+   * `grayscale()` with the amount, clamped to 1.
+   */
   export interface FilterFunctionGrayscale {
     /** Discriminant. Narrow on this. */
     type: 'grayscale'
     value: number
   }
-  /** `FilterFunction::HueRotate`. */
+  /**
+   * `FilterFunction::HueRotate`.
+   *
+   * `hue-rotate()` with the angle in degrees.
+   */
   export interface FilterFunctionHueRotate {
     /** Discriminant. Narrow on this. */
     type: 'hueRotate'
     value: number
   }
-  /** `FilterFunction::Invert`. */
+  /**
+   * `FilterFunction::Invert`.
+   *
+   * `invert()` with the amount, clamped to 1.
+   */
   export interface FilterFunctionInvert {
     /** Discriminant. Narrow on this. */
     type: 'invert'
     value: number
   }
-  /** `FilterFunction::Opacity`. */
+  /**
+   * `FilterFunction::Opacity`.
+   *
+   * `opacity()` with the amount, clamped to 1.
+   */
   export interface FilterFunctionOpacity {
     /** Discriminant. Narrow on this. */
     type: 'opacity'
     value: number
   }
-  /** `FilterFunction::Saturate`. */
+  /**
+   * `FilterFunction::Saturate`.
+   *
+   * `saturate()` with the amount.
+   */
   export interface FilterFunctionSaturate {
     /** Discriminant. Narrow on this. */
     type: 'saturate'
     value: number
   }
-  /** `FilterFunction::Sepia`. */
+  /**
+   * `FilterFunction::Sepia`.
+   *
+   * `sepia()` with the amount, clamped to 1.
+   */
   export interface FilterFunctionSepia {
     /** Discriminant. Narrow on this. */
     type: 'sepia'
@@ -466,13 +580,18 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `Flood`. */
   export interface Flood {
+    /** The `flood-color` property. */
     color: filtra_types.Color
+    /** The `flood-opacity` property. */
     opacity: number
   }
   /** Plain view of a `GaussianBlur`. */
   export interface GaussianBlur {
+    /** The standard deviation along the x-axis. */
     stdDevX: number
+    /** The standard deviation along the y-axis. */
     stdDevY: number
+    /** How the input is extended beyond its borders. */
     edgeMode: filtra_types.EdgeMode
   }
   /** Any variant of `Input`. */
@@ -482,7 +601,11 @@ export declare namespace filtra_types {
     /** Discriminant. Narrow on this. */
     type: 'sourceGraphic' | 'sourceAlpha'
   }
-  /** `Input::Result`. */
+  /**
+   * `Input::Result`.
+   *
+   * The result of an earlier node of the same filter, by index.
+   */
   export interface InputResult {
     /** Discriminant. Narrow on this. */
     type: 'result'
@@ -490,19 +613,31 @@ export declare namespace filtra_types {
   }
   /** Any variant of `LightSource`. */
   export type LightSource = filtra_types.LightSourceDistant | filtra_types.LightSourcePoint | filtra_types.LightSourceSpot
-  /** `LightSource::Distant`. */
+  /**
+   * `LightSource::Distant`.
+   *
+   * An infinitely distant light.
+   */
   export interface LightSourceDistant {
     /** Discriminant. Narrow on this. */
     type: 'distant'
     value: filtra_types.DistantLight
   }
-  /** `LightSource::Point`. */
+  /**
+   * `LightSource::Point`.
+   *
+   * A point light.
+   */
   export interface LightSourcePoint {
     /** Discriminant. Narrow on this. */
     type: 'point'
     value: filtra_types.PointLight
   }
-  /** `LightSource::Spot`. */
+  /**
+   * `LightSource::Spot`.
+   *
+   * A spot light.
+   */
   export interface LightSourceSpot {
     /** Discriminant. Narrow on this. */
     type: 'spot'
@@ -510,50 +645,78 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `Morphology`. */
   export interface Morphology {
+    /** Whether to erode or dilate. */
     operator: filtra_types.MorphologyOperator
+    /** The kernel radius along the x-axis. */
     radiusX: number
+    /** The kernel radius along the y-axis. */
     radiusY: number
   }
   /** Whether a [`Morphology`] thins or fattens the input. */
   export type MorphologyOperator = 'erode' | 'dilate'
   /** Plain view of a `Offset`. */
   export interface Offset {
+    /** The offset along the x-axis. */
     dx: number
+    /** The offset along the y-axis. */
     dy: number
   }
   /** Plain view of a `PointLight`. */
   export interface PointLight {
+    /** The x position. */
     x: number
+    /** The y position. */
     y: number
+    /** The z position, with positive z pointing towards the viewer. */
     z: number
   }
   /** Any variant of `Primitive`. */
   export type Primitive = filtra_types.PrimitiveBlend | filtra_types.PrimitiveColorMatrix | filtra_types.PrimitiveComponentTransfer | filtra_types.PrimitiveComposite | filtra_types.PrimitiveConvolveMatrix | filtra_types.PrimitiveDiffuseLighting | filtra_types.PrimitiveDisplacementMap | filtra_types.PrimitiveDropShadow | filtra_types.PrimitiveFlood | filtra_types.PrimitiveGaussianBlur | filtra_types.PrimitiveImage | filtra_types.PrimitiveMerge | filtra_types.PrimitiveMorphology | filtra_types.PrimitiveOffset | filtra_types.PrimitiveSpecularLighting | filtra_types.PrimitiveTile | filtra_types.PrimitiveTurbulence
-  /** `Primitive::Blend`. */
+  /**
+   * `Primitive::Blend`.
+   *
+   * `feBlend`.
+   */
   export interface PrimitiveBlend {
     /** Discriminant. Narrow on this. */
     type: 'blend'
     value: filtra_types.Blend
   }
-  /** `Primitive::ColorMatrix`. */
+  /**
+   * `Primitive::ColorMatrix`.
+   *
+   * `feColorMatrix`.
+   */
   export interface PrimitiveColorMatrix {
     /** Discriminant. Narrow on this. */
     type: 'colorMatrix'
     value: filtra_types.ColorMatrix
   }
-  /** `Primitive::ComponentTransfer`. */
+  /**
+   * `Primitive::ComponentTransfer`.
+   *
+   * `feComponentTransfer`.
+   */
   export interface PrimitiveComponentTransfer {
     /** Discriminant. Narrow on this. */
     type: 'componentTransfer'
     value: filtra_types.ComponentTransfer
   }
-  /** `Primitive::Composite`. */
+  /**
+   * `Primitive::Composite`.
+   *
+   * `feComposite`.
+   */
   export interface PrimitiveComposite {
     /** Discriminant. Narrow on this. */
     type: 'composite'
     value: filtra_types.Composite
   }
-  /** `Primitive::ConvolveMatrix`. */
+  /**
+   * `Primitive::ConvolveMatrix`.
+   *
+   * `feConvolveMatrix`.
+   */
   export interface PrimitiveConvolveMatrix {
     /** Discriminant. Narrow on this. */
     type: 'convolveMatrix'
@@ -565,25 +728,41 @@ export declare namespace filtra_types {
     type: 'diffuseLighting'
     value: filtra_types.DiffuseLighting
   }
-  /** `Primitive::DisplacementMap`. */
+  /**
+   * `Primitive::DisplacementMap`.
+   *
+   * `feDisplacementMap`.
+   */
   export interface PrimitiveDisplacementMap {
     /** Discriminant. Narrow on this. */
     type: 'displacementMap'
     value: filtra_types.DisplacementMap
   }
-  /** `Primitive::DropShadow`. */
+  /**
+   * `Primitive::DropShadow`.
+   *
+   * `feDropShadow`.
+   */
   export interface PrimitiveDropShadow {
     /** Discriminant. Narrow on this. */
     type: 'dropShadow'
     value: filtra_types.DropShadow
   }
-  /** `Primitive::Flood`. */
+  /**
+   * `Primitive::Flood`.
+   *
+   * `feFlood`.
+   */
   export interface PrimitiveFlood {
     /** Discriminant. Narrow on this. */
     type: 'flood'
     value: filtra_types.Flood
   }
-  /** `Primitive::GaussianBlur`. */
+  /**
+   * `Primitive::GaussianBlur`.
+   *
+   * `feGaussianBlur`.
+   */
   export interface PrimitiveGaussianBlur {
     /** Discriminant. Narrow on this. */
     type: 'gaussianBlur'
@@ -595,18 +774,30 @@ export declare namespace filtra_types {
     type: 'image'
     value: usvg.Group
   }
-  /** `Primitive::Merge`. */
+  /**
+   * `Primitive::Merge`.
+   *
+   * `feMerge`.
+   */
   export interface PrimitiveMerge {
     /** Discriminant. Narrow on this. */
     type: 'merge'
   }
-  /** `Primitive::Morphology`. */
+  /**
+   * `Primitive::Morphology`.
+   *
+   * `feMorphology`.
+   */
   export interface PrimitiveMorphology {
     /** Discriminant. Narrow on this. */
     type: 'morphology'
     value: filtra_types.Morphology
   }
-  /** `Primitive::Offset`. */
+  /**
+   * `Primitive::Offset`.
+   *
+   * `feOffset`.
+   */
   export interface PrimitiveOffset {
     /** Discriminant. Narrow on this. */
     type: 'offset'
@@ -618,12 +809,20 @@ export declare namespace filtra_types {
     type: 'specularLighting'
     value: filtra_types.SpecularLighting
   }
-  /** `Primitive::Tile`. */
+  /**
+   * `Primitive::Tile`.
+   *
+   * `feTile`.
+   */
   export interface PrimitiveTile {
     /** Discriminant. Narrow on this. */
     type: 'tile'
   }
-  /** `Primitive::Turbulence`. */
+  /**
+   * `Primitive::Turbulence`.
+   *
+   * `feTurbulence`.
+   */
   export interface PrimitiveTurbulence {
     /** Discriminant. Narrow on this. */
     type: 'turbulence'
@@ -631,43 +830,72 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `SpotLight`. */
   export interface SpotLight {
+    /** The x position. */
     x: number
+    /** The y position. */
     y: number
+    /** The z position, with positive z pointing towards the viewer. */
     z: number
+    /** The x position the light points at. */
     pointsAtX: number
+    /** The y position the light points at. */
     pointsAtY: number
+    /** The z position the light points at. */
     pointsAtZ: number
+    /** The exponent controlling how focused the light is. */
     specularExponent: number
+    /** The cone's half-angle in degrees. `None` means no cone. */
     limitingConeAngle?: number
   }
   /** Plain view of a `Subregion`. */
   export interface Subregion {
+    /** The `x` attribute. */
     x?: number
+    /** The `y` attribute. */
     y?: number
+    /** The `width` attribute. */
     width?: number
+    /** The `height` attribute. */
     height?: number
   }
   /** Any variant of `TransferFunction`. */
   export type TransferFunction = filtra_types.TransferFunctionPlain | filtra_types.TransferFunctionTable | filtra_types.TransferFunctionDiscrete | filtra_types.TransferFunctionLinear | filtra_types.TransferFunctionGamma
-  /** `TransferFunction::Discrete`. */
+  /**
+   * `TransferFunction::Discrete`.
+   *
+   * A step function with one step per value, spread evenly over `[0, 1]`.
+   */
   export interface TransferFunctionDiscrete {
     /** Discriminant. Narrow on this. */
     type: 'discrete'
     value: Array<number>
   }
-  /** `TransferFunction::Gamma`. */
+  /**
+   * `TransferFunction::Gamma`.
+   *
+   * `amplitude * pow(C, exponent) + offset`.
+   */
   export interface TransferFunctionGamma {
     /** Discriminant. Narrow on this. */
     type: 'gamma'
+    /** The `amplitude` attribute. */
     amplitude: number
+    /** The `exponent` attribute. */
     exponent: number
+    /** The `offset` attribute. */
     offset: number
   }
-  /** `TransferFunction::Linear`. */
+  /**
+   * `TransferFunction::Linear`.
+   *
+   * `slope * C + intercept`.
+   */
   export interface TransferFunctionLinear {
     /** Discriminant. Narrow on this. */
     type: 'linear'
+    /** The `slope` attribute. */
     slope: number
+    /** The `intercept` attribute. */
     intercept: number
   }
   /** The payload-free variants of `TransferFunction`. */
@@ -675,7 +903,11 @@ export declare namespace filtra_types {
     /** Discriminant. Narrow on this. */
     type: 'identity'
   }
-  /** `TransferFunction::Table`. */
+  /**
+   * `TransferFunction::Table`.
+   *
+   * Interpolates linearly between values spread evenly over `[0, 1]`; empty means identity.
+   */
   export interface TransferFunctionTable {
     /** Discriminant. Narrow on this. */
     type: 'table'
@@ -683,11 +915,17 @@ export declare namespace filtra_types {
   }
   /** Plain view of a `Turbulence`. */
   export interface Turbulence {
+    /** The base frequency along the x-axis. */
     baseFrequencyX: number
+    /** The base frequency along the y-axis. */
     baseFrequencyY: number
+    /** The number of octaves. */
     numOctaves: number
+    /** The random seed, truncated towards zero. */
     seed: number
+    /** Whether the noise tiles seamlessly across the subregion. */
     stitchTiles: boolean
+    /** The noise function. */
     kind: filtra_types.TurbulenceType
   }
   /** The noise function of a [`Turbulence`]. */
@@ -701,6 +939,7 @@ export declare namespace fontdb {
    * A shared `usvg::fontdb::Database`, copied on the first write while shared.
    */
   export class Database {
+    #private
     /**
      * Create a new, empty `Database`.
      *
@@ -876,15 +1115,49 @@ export declare namespace fontdb {
   }
   /** Read-only view of a `FaceInfo`. */
   export class FaceInfo {
+    #private
     private constructor()
+    /** An unique ID. */
     get id(): fontdb.ID
+    /**
+     * A font source.
+     *
+     * Note that multiple `FaceInfo` objects can reference the same data in case of
+     * font collections, which means that they'll use the same Source.
+     */
     get source(): fontdb.SourceBinary | fontdb.SourceFile | fontdb.SourceSharedFile
+    /** A face index in the `source`. */
     get index(): number
+    /**
+     * A list of family names.
+     *
+     * Contains pairs of Name + Language. Where the first family is always English US,
+     * unless it's missing from the font.
+     *
+     * Corresponds to a *Typographic Family* (ID 16) or a *Font Family* (ID 1) [name ID]
+     * in a TrueType font.
+     *
+     * This is not an *Extended Typographic Family* or a *Full Name*.
+     * Meaning it will contain _Arial_ and not _Arial Bold_.
+     *
+     * [name ID]: https://docs.microsoft.com/en-us/typography/opentype/spec/name#name-ids
+     */
     get families(): Array<[string, fontdb.Language]>
+    /**
+     * A PostScript name.
+     *
+     * Corresponds to a *PostScript name* (6) [name ID] in a TrueType font.
+     *
+     * [name ID]: https://docs.microsoft.com/en-us/typography/opentype/spec/name#name-ids
+     */
     get postScriptName(): string
+    /** A font face style. */
     get style(): fontdb.Style
+    /** A font face weight. */
     get weight(): number
+    /** A font face stretch. */
     get stretch(): fontdb.Stretch
+    /** Indicates that the font face is monospaced. */
     get monospaced(): boolean
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -916,6 +1189,7 @@ export declare namespace fontdb {
    * A `usvg::fontdb::ID`, held by value.
    */
   export class ID {
+    #private
     private constructor()
     /**
      * Creates a dummy ID.
@@ -940,6 +1214,7 @@ export declare namespace fontdb {
   }
   /** `Source::Binary`. */
   export class SourceBinary {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'binary'
@@ -958,6 +1233,7 @@ export declare namespace fontdb {
   }
   /** `Source::SharedFile`. */
   export class SourceSharedFile {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'sharedFile'
@@ -1088,7 +1364,11 @@ export declare namespace fontdb {
     /** The bytes the variant carries, copied: required for `'binary'`, ignored otherwise. */
     bytes?: Uint8Array
   }
-  /** `Source::File`. */
+  /**
+   * `Source::File`.
+   *
+   * A font's path.
+   */
   export interface SourceFile {
     /** Discriminant. Narrow on this. */
     type: 'file'
@@ -1115,6 +1395,7 @@ export declare namespace guard {
    * instance used for several lists the misses of them all.
    */
   export class FontResolver {
+    #private
     /**
      * Over `db`, shared rather than copied; left out, an empty database,
      * with which text renders nothing. The resolver keeps the database as it
@@ -1158,6 +1439,7 @@ export declare namespace guard {
    * of them all.
    */
   export class ImageHrefResolver {
+    #private
     constructor(options?: guard.ImageHrefResolverOptions | undefined | null)
     /**
      * The hrefs no source resolved, each once, in the order met: during
@@ -1247,6 +1529,7 @@ export declare namespace svgtypes {
    * A `svgtypes::Color`, held by value.
    */
   export class Color {
+    #private
     private constructor()
     /** Constructs a new `Color` from RGB values. */
     static newRgb(red: number, green: number, blue: number): Color
@@ -1313,6 +1596,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Color`, held by value.
    */
   export class Color {
+    #private
     private constructor()
     /**
      * Creates a new color from 4 components.
@@ -1409,6 +1693,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::ColorU8`, held by value.
    */
   export class ColorU8 {
+    #private
     private constructor()
     /** Creates a new color. */
     static fromRgba(r: number, g: number, b: number, a: number): tiny_skia.ColorU8
@@ -1452,6 +1737,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntRect`, held by value.
    */
   export class IntRect {
+    #private
     private constructor()
     /** Creates a new `IntRect`. */
     static fromXywh(x: number, y: number, width: number, height: number): tiny_skia.IntRect | null
@@ -1516,6 +1802,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::IntSize`, held by value.
    */
   export class IntSize {
+    #private
     private constructor()
     /** Creates a new `IntSize` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.IntSize | null
@@ -1566,6 +1853,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::NonZeroRect`, held by value.
    */
   export class NonZeroRect {
+    #private
     private constructor()
     /** Creates new `NonZeroRect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.NonZeroRect | null
@@ -1625,6 +1913,7 @@ export declare namespace tiny_skia {
    * instance spent: every later call throws.
    */
   export class Pixmap {
+    #private
     /**
      * Allocates a new pixmap.
      *
@@ -1726,6 +2015,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Point`, held by value.
    */
   export class Point {
+    #private
     private constructor()
     /** Creates a new `Point`. */
     static fromXy(x: number, y: number): tiny_skia.Point
@@ -1817,6 +2107,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColor`, held by value.
    */
   export class PremultipliedColor {
+    #private
     private constructor()
     /**
      * Returns color's red component.
@@ -1868,6 +2159,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::PremultipliedColorU8`, held by value.
    */
   export class PremultipliedColorU8 {
+    #private
     private constructor()
     /**
      * Creates a new premultiplied color.
@@ -1932,6 +2224,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Rect`, held by value.
    */
   export class Rect {
+    #private
     private constructor()
     /** Creates new `Rect`. */
     static fromLtrb(left: number, top: number, right: number, bottom: number): tiny_skia.Rect | null
@@ -2022,6 +2315,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Size`, held by value.
    */
   export class Size {
+    #private
     private constructor()
     /** Creates a new `Size` from width and height. */
     static fromWh(width: number, height: number): tiny_skia.Size | null
@@ -2068,6 +2362,7 @@ export declare namespace tiny_skia {
    * A `tiny_skia::Transform`, held by value.
    */
   export class Transform {
+    #private
     private constructor()
     /** Creates an identity transform. */
     static identity(): tiny_skia.Transform
@@ -2262,6 +2557,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class ClipPath {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2299,9 +2595,13 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Fill`. */
   export class Fill {
+    #private
     private constructor()
+    /** Fill paint. */
     get paint(): usvg.Paint
+    /** Fill opacity. */
     get opacity(): number
+    /** Fill rule. */
     get rule(): usvg.FillRule
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -2316,6 +2616,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::filter::Filter`. */
   export class Filter {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2349,6 +2650,7 @@ export declare namespace usvg {
    * A shared, read-only `usvg::FontData`.
    */
   export class FontData {
+    #private
     private constructor()
     /** Returns the font file. */
     asBytes(): Buffer
@@ -2373,11 +2675,14 @@ export declare namespace usvg {
    * A shared, read-only `usvg::FontdbResolver`.
    */
   export class FontdbResolver {
+    #private
     /**
-     * Creates a resolver whose database is created by `load` when text first
-     * needs a font.
+     * Creates a `usvg.FontdbResolver` from `load`.
      *
-     * If `load` panics, every later use of the resolver panics as well.
+     * `load` is the value itself: upstream takes a closure that returns it,
+     * and JS passes the value, built before the call.
+     * It is shared as it is now: a change made to `load` later copies it
+     * first, and is not seen here.
      */
     constructor(load: fontdb.Database)
     /**
@@ -2407,6 +2712,7 @@ export declare namespace usvg {
    * A `usvg::FontKey`, held by value.
    */
   export class FontKey {
+    #private
     private constructor()
     /**
      * Ends this instance: every later call throws `Disposed`. It holds a copy,
@@ -2433,6 +2739,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Group {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2566,6 +2873,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Image {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2628,6 +2936,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::GIF`. */
   export class ImageKindGif {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'gif'
@@ -2646,6 +2955,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::JPEG`. */
   export class ImageKindJpeg {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'jpeg'
@@ -2664,6 +2974,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::PNG`. */
   export class ImageKindPng {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'png'
@@ -2682,6 +2993,7 @@ export declare namespace usvg {
   }
   /** `ImageKind::WEBP`. */
   export class ImageKindWebp {
+    #private
     private constructor()
     /** Discriminant. Narrow on this. */
     get type(): 'webp'
@@ -2700,6 +3012,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::LinearGradient`. */
   export class LinearGradient {
+    #private
     private constructor()
     /** `x1` coordinate. */
     x1(): number
@@ -2752,6 +3065,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Mask {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2806,6 +3120,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Path {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2897,6 +3212,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Pattern {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -2934,14 +3250,35 @@ export declare namespace usvg {
   }
   /** Read-only view of a `PositionedGlyph`. */
   export class PositionedGlyph {
+    #private
     private constructor()
+    /** Returns the font size for this glyph. */
     get fontSize(): number
+    /** Returns the transform of glyph. */
     get transform(): tiny_skia.Transform
+    /**
+     * Returns the transform of glyph, assuming that an outline
+     * glyph is being used (i.e. from the `glyf` or `CFF/CFF2` table).
+     */
     get outlineTransform(): tiny_skia.Transform
+    /**
+     * Returns the transform for the glyph, assuming that an SVG glyph is
+     * being used.
+     */
     get svgTransform(): tiny_skia.Transform
+    /**
+     * Returns the transform for the glyph, assuming that a COLR glyph is
+     * being used.
+     */
     get colrTransform(): tiny_skia.Transform
+    /** The ID of the glyph. */
     get id(): number
+    /** The text from the original string that corresponds to that glyph. */
     get text(): string
+    /**
+     * The font the glyph should be taken from. Its data is available via
+     * [`Tree::font`](crate::Tree::font).
+     */
     get font(): usvg.FontKey
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -2956,6 +3293,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::RadialGradient`. */
   export class RadialGradient {
+    #private
     private constructor()
     /** `cx` coordinate. */
     cx(): number
@@ -3005,17 +3343,38 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Span`. */
   export class Span {
+    #private
     private constructor()
+    /** The fill of the span. */
     get fill(): usvg.Fill | null
+    /** The stroke of the span. */
     get stroke(): usvg.Stroke | null
+    /** The paint order of the span. */
     get paintOrder(): usvg.PaintOrder
+    /** The font size of the span. */
     get fontSize(): number
+    /** Font variation settings for variable fonts. */
     get variations(): Array<usvg.FontVariation>
+    /** Font optical sizing mode. */
     get fontOpticalSizing(): usvg.FontOpticalSizing
+    /** The visibility of the span. */
     get visible(): boolean
+    /** The glyphs that make up the span. */
     get positionedGlyphs(): Array<usvg.PositionedGlyph>
+    /**
+     * An underline text decoration of the span.
+     * Needs to be rendered before all glyphs.
+     */
     get underline(): Path | null
+    /**
+     * An overline text decoration of the span.
+     * Needs to be rendered before all glyphs.
+     */
     get overline(): Path | null
+    /**
+     * A line-through text decoration of the span.
+     * Needs to be rendered after all glyphs.
+     */
     get lineThrough(): Path | null
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3030,14 +3389,23 @@ export declare namespace usvg {
   }
   /** Read-only view of a `Stroke`. */
   export class Stroke {
+    #private
     private constructor()
+    /** Stroke paint. */
     get paint(): usvg.Paint
+    /** Stroke dash array. */
     get dasharray(): Array<number> | null
+    /** Stroke dash offset. */
     get dashoffset(): number
+    /** Stroke miter limit. */
     get miterlimit(): number
+    /** Stroke opacity. */
     get opacity(): number
+    /** Stroke width. */
     get width(): number
+    /** Stroke linecap. */
     get linecap(): usvg.LineCap
+    /** Stroke linejoin. */
     get linejoin(): usvg.LineJoin
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3059,6 +3427,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Text {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -3177,12 +3546,19 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextChunk`. */
   export class TextChunk {
+    #private
     private constructor()
+    /** An absolute X axis offset. */
     get x(): number | null
+    /** An absolute Y axis offset. */
     get y(): number | null
+    /** A text anchor. */
     get anchor(): usvg.TextAnchor
+    /** A list of text chunk style spans. */
     get spans(): Array<usvg.TextSpan>
+    /** A text chunk flow. */
     get textFlow(): usvg.TextFlow
+    /** A text chunk actual text. */
     get text(): string
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3197,9 +3573,13 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecoration`. */
   export class TextDecoration {
+    #private
     private constructor()
+    /** An optional underline and its style. */
     get underline(): usvg.TextDecorationStyle | null
+    /** An optional overline and its style. */
     get overline(): usvg.TextDecorationStyle | null
+    /** An optional line-through and its style. */
     get lineThrough(): usvg.TextDecorationStyle | null
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3214,9 +3594,13 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextDecorationStyle`. */
   export class TextDecorationStyle {
+    #private
     private constructor()
+    /** A fill style. */
     get fill(): usvg.Fill | null
+    /** A stroke style. */
     get stroke(): usvg.Stroke | null
+    /** A paint order style. */
     get paintOrder(): usvg.PaintOrder
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3231,6 +3615,7 @@ export declare namespace usvg {
   }
   /** Read-only handle on a `usvg::TextPath`. */
   export class TextPath {
+    #private
     private constructor()
     /**
      * Element's ID.
@@ -3260,25 +3645,71 @@ export declare namespace usvg {
   }
   /** Read-only view of a `TextSpan`. */
   export class TextSpan {
+    #private
     private constructor()
+    /**
+     * A span start in bytes.
+     *
+     * Offset is relative to the parent text chunk and not the parent text element.
+     */
     get start(): number
+    /**
+     * A span end in bytes.
+     *
+     * Offset is relative to the parent text chunk and not the parent text element.
+     */
     get end(): number
+    /** A fill style. */
     get fill(): usvg.Fill | null
+    /** A stroke style. */
     get stroke(): usvg.Stroke | null
+    /** A paint order style. */
     get paintOrder(): usvg.PaintOrder
+    /** A font. */
     get font(): usvg.Font
+    /** A font size. */
     get fontSize(): number
+    /**
+     * Indicates that small caps should be used.
+     *
+     * Set by `font-variant="small-caps"`
+     */
     get smallCaps(): boolean
+    /**
+     * Indicates that a kerning should be applied.
+     *
+     * Supports both `kerning` and `font-kerning` properties.
+     */
     get applyKerning(): boolean
+    /**
+     * Font optical sizing mode.
+     *
+     * When `Auto` (default), the `opsz` axis will be automatically set
+     * to match the font size for variable fonts that support it.
+     * This matches the CSS `font-optical-sizing: auto` behavior.
+     */
     get fontOpticalSizing(): usvg.FontOpticalSizing
+    /** A span decorations. */
     get decoration(): usvg.TextDecoration
+    /** A span dominant baseline. */
     get dominantBaseline(): usvg.DominantBaseline
+    /** A span alignment baseline. */
     get alignmentBaseline(): usvg.AlignmentBaseline
+    /**
+     * A list of all baseline shift that should be applied to this span.
+     *
+     * Ordered from `text` element down to the actual `span` element.
+     */
     get baselineShift(): Array<usvg.BaselineShift>
+    /** A visibility property. */
     get isVisible(): boolean
+    /** A letter spacing property. */
     get letterSpacing(): number
+    /** A word spacing property. */
     get wordSpacing(): number
+    /** A text length property. */
     get textLength(): number | null
+    /** A length adjust property. */
     get lengthAdjust(): usvg.LengthAdjust
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -3298,6 +3729,7 @@ export declare namespace usvg {
    * which it keeps alive. Each call finds it there again.
    */
   export class Tree {
+    #private
     private constructor()
     /**
      * Parses `Tree` from an SVG data.
@@ -3436,15 +3868,28 @@ export declare namespace usvg {
   export type FillRule = 'nonZero' | 'evenOdd'
   /** Plain view of a `Font`. */
   export interface Font {
+    /**
+     * A list of family names.
+     *
+     * Never empty. Uses `usvg::Options::font_family` as fallback.
+     */
     families: Array<usvg.FontFamily>
+    /** A font style. */
     style: usvg.FontStyle
+    /** A font stretch. */
     stretch: usvg.FontStretch
+    /** A font width. */
     weight: number
+    /** Font variation settings for variable fonts. */
     variations: Array<usvg.FontVariation>
   }
   /** Any variant of `FontFamily`. */
   export type FontFamily = usvg.FontFamilyPlain | usvg.FontFamilyNamed
-  /** `FontFamily::Named`. */
+  /**
+   * `FontFamily::Named`.
+   *
+   * A custom named font.
+   */
   export interface FontFamilyNamed {
     /** Discriminant. Narrow on this. */
     type: 'named'
@@ -3468,7 +3913,9 @@ export declare namespace usvg {
   export type FontStyle = 'normal' | 'italic' | 'oblique'
   /** Plain view of a `FontVariation`. */
   export interface FontVariation {
+    /** The 4-byte axis tag (e.g., b"wght" for weight). */
     tag: string
+    /** The axis value. */
     value: number
   }
   /** Any variant of `ImageKind`. */
@@ -3700,8 +4147,23 @@ export declare namespace usvg {
   export type SpreadMethod = 'pad' | 'reflect' | 'repeat'
   /** Plain view of a `Stop`. */
   export interface Stop {
+    /**
+     * Gradient stop offset.
+     *
+     * `offset` in SVG.
+     */
     offset: number
+    /**
+     * Gradient stop color.
+     *
+     * `stop-color` in SVG.
+     */
     color: usvg.Color
+    /**
+     * Gradient stop opacity.
+     *
+     * `stop-opacity` in SVG.
+     */
     opacity: number
   }
   /** A text chunk anchor property. */

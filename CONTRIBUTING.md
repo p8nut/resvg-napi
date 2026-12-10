@@ -475,7 +475,10 @@ Q34):
   call and moved into `move || v` (`new toy.Dictionary(words)` for
   `Dictionary::new(load: impl FnOnce() -> W)`, `W: Into<Arc<Words>>`).
   Laziness is lost: JS built the value already, and a copy-on-write value
-  is a snapshot (ADR 0002, Q41).
+  is a snapshot (ADR 0002, Q41). The doc says so: upstream's paragraphs
+  naming the argument describe the closure and are dropped, and a note on
+  what JS passes (and, for a copy-on-write class, that it is shared as it
+  is) replaces them.
 - **Conversions** come from Rust's traits, one direction each and with
   nothing reported when the other is missing (Q34): `FromStr` gives a static
   `fromStr(s)` that throws, `Display` gives `toString()`. A class whose fields
@@ -742,7 +745,15 @@ file imports from elsewhere (`use other::Color;`) is not rewritten. The
 decisions behind them: [ADR 0002](docs/adr/0002-api-details.md), "Other
 rules of the 0.51 port".
 `scripts/dts-aliases.mts` also declares `private constructor()` in every
-class with none, so TypeScript refuses `new usvg.FontKey()` as napi does.
+class with none, so TypeScript refuses `new usvg.FontKey()` as napi does,
+and `#private` in every class, as `tsc` does for a class with private
+fields: classes are then nominal, so `tree.font(db)` (a `fontdb.Database`
+has every member of a `usvg.FontKey`) or a plain object where a class goes
+fails to compile, as napi refuses it at run time.
+
+A plain object's fields and a read-only class's getters carry the doc of the
+upstream member they read (`emit::member_docs`): the accessor's, else the
+field's. A union's variant object carries its variant's doc and its fields'.
 
 ### Async twins
 

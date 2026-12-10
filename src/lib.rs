@@ -966,6 +966,8 @@ pub struct UsvgFill {
     inner: napi_support::Slot<napi_support::Projection<usvg::Fill>>,
 }
 #[doc = " `FontFamily::Named`."]
+#[doc = ""]
+#[doc = " A custom named font."]
 #[napi(object, js_name = "FontFamilyNamed", namespace = "usvg")]
 #[derive(Clone)]
 pub struct UsvgFontFamilyNamed {
@@ -989,17 +991,26 @@ pub type UsvgFontFamilyUnion = Either<UsvgFontFamilyPlain, UsvgFontFamilyNamed>;
 #[napi(object, js_name = "FontVariation", namespace = "usvg")]
 #[derive(Clone)]
 pub struct UsvgFontVariation {
+    #[doc = " The 4-byte axis tag (e.g., b\"wght\" for weight)."]
     pub tag: String,
+    #[doc = " The axis value."]
     pub value: f64,
 }
 #[doc = " Plain view of a `Font`."]
 #[napi(object, js_name = "Font", namespace = "usvg")]
 #[derive(Clone)]
 pub struct UsvgFont {
+    #[doc = " A list of family names."]
+    #[doc = ""]
+    #[doc = " Never empty. Uses `usvg::Options::font_family` as fallback."]
     pub families: Vec<UsvgFontFamilyUnion>,
+    #[doc = " A font style."]
     pub style: UsvgFontStyle,
+    #[doc = " A font stretch."]
     pub stretch: UsvgFontStretch,
+    #[doc = " A font width."]
     pub weight: u32,
+    #[doc = " Font variation settings for variable fonts."]
     pub variations: Vec<UsvgFontVariation>,
 }
 #[doc = " Read-only view of a `PositionedGlyph`."]
@@ -1016,8 +1027,17 @@ pub struct UsvgSpan {
 #[napi(object, js_name = "Stop", namespace = "usvg")]
 #[derive(Clone)]
 pub struct UsvgStop {
+    #[doc = " Gradient stop offset."]
+    #[doc = ""]
+    #[doc = " `offset` in SVG."]
     pub offset: f64,
+    #[doc = " Gradient stop color."]
+    #[doc = ""]
+    #[doc = " `stop-color` in SVG."]
     pub color: UsvgColor,
+    #[doc = " Gradient stop opacity."]
+    #[doc = ""]
+    #[doc = " `stop-opacity` in SVG."]
     pub opacity: f64,
 }
 #[doc = " Read-only view of a `Stroke`."]
@@ -1278,10 +1298,14 @@ pub enum FiltraTypesTurbulenceType {
 #[napi(object, js_name = "Blend", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesBlend {
+    #[doc = " The blend mode."]
     pub mode: FiltraTypesBlendMode,
+    #[doc = " The `no-composite` attribute."]
     pub no_composite: bool,
 }
 #[doc = " `TransferFunction::Discrete`."]
+#[doc = ""]
+#[doc = " A step function with one step per value, spread evenly over `[0, 1]`."]
 #[napi(
     object,
     js_name = "TransferFunctionDiscrete",
@@ -1295,24 +1319,33 @@ pub struct FiltraTypesTransferFunctionDiscrete {
     pub value: Vec<f64>,
 }
 #[doc = " `TransferFunction::Gamma`."]
+#[doc = ""]
+#[doc = " `amplitude * pow(C, exponent) + offset`."]
 #[napi(object, js_name = "TransferFunctionGamma", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesTransferFunctionGamma {
     #[doc = " Discriminant. Narrow on this."]
     #[napi(ts_type = "'gamma'")]
     pub r#type: String,
+    #[doc = " The `amplitude` attribute."]
     pub amplitude: f64,
+    #[doc = " The `exponent` attribute."]
     pub exponent: f64,
+    #[doc = " The `offset` attribute."]
     pub offset: f64,
 }
 #[doc = " `TransferFunction::Linear`."]
+#[doc = ""]
+#[doc = " `slope * C + intercept`."]
 #[napi(object, js_name = "TransferFunctionLinear", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesTransferFunctionLinear {
     #[doc = " Discriminant. Narrow on this."]
     #[napi(ts_type = "'linear'")]
     pub r#type: String,
+    #[doc = " The `slope` attribute."]
     pub slope: f64,
+    #[doc = " The `intercept` attribute."]
     pub intercept: f64,
 }
 #[doc = " The payload-free variants of `TransferFunction`."]
@@ -1324,6 +1357,8 @@ pub struct FiltraTypesTransferFunctionPlain {
     pub r#type: String,
 }
 #[doc = " `TransferFunction::Table`."]
+#[doc = ""]
+#[doc = " Interpolates linearly between values spread evenly over `[0, 1]`; empty means identity."]
 #[napi(object, js_name = "TransferFunctionTable", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesTransferFunctionTable {
@@ -1345,12 +1380,18 @@ pub type FiltraTypesTransferFunctionUnion = Either5<
 #[napi(object, js_name = "ComponentTransfer", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesComponentTransfer {
+    #[doc = " The function applied to red."]
     pub red: FiltraTypesTransferFunctionUnion,
+    #[doc = " The function applied to green."]
     pub green: FiltraTypesTransferFunctionUnion,
+    #[doc = " The function applied to blue."]
     pub blue: FiltraTypesTransferFunctionUnion,
+    #[doc = " The function applied to alpha."]
     pub alpha: FiltraTypesTransferFunctionUnion,
 }
 #[doc = " `CompositeOperator::Arithmetic`."]
+#[doc = ""]
+#[doc = " `k1 * i1 * i2 + k2 * i1 + k3 * i2 + k4` per channel."]
 #[napi(
     object,
     js_name = "CompositeOperatorArithmetic",
@@ -1361,9 +1402,13 @@ pub struct FiltraTypesCompositeOperatorArithmetic {
     #[doc = " Discriminant. Narrow on this."]
     #[napi(ts_type = "'arithmetic'")]
     pub r#type: String,
+    #[doc = " The `k1` attribute."]
     pub k1: f64,
+    #[doc = " The `k2` attribute."]
     pub k2: f64,
+    #[doc = " The `k3` attribute."]
     pub k3: f64,
+    #[doc = " The `k4` attribute."]
     pub k4: f64,
 }
 #[doc = " The payload-free variants of `CompositeOperator`."]
@@ -1382,21 +1427,32 @@ pub type FiltraTypesCompositeOperatorUnion =
 #[napi(object, js_name = "Composite", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesComposite {
+    #[doc = " The compositing operator."]
     pub operator: FiltraTypesCompositeOperatorUnion,
 }
 #[doc = " Plain view of a `ConvolveMatrix`."]
 #[napi(object, js_name = "ConvolveMatrix", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesConvolveMatrix {
+    #[doc = " The number of kernel columns."]
     pub order_x: u32,
+    #[doc = " The number of kernel rows."]
     pub order_y: u32,
+    #[doc = " The kernel values in row-major order."]
     pub kernel: Vec<f64>,
+    #[doc = " The divisor. `None` means the sum of the kernel values."]
     pub divisor: Option<f64>,
+    #[doc = " The value added to each component after dividing."]
     pub bias: f64,
+    #[doc = " The kernel column over the target pixel. `None` means `order_x / 2`."]
     pub target_x: Option<i32>,
+    #[doc = " The kernel row over the target pixel. `None` means `order_y / 2`."]
     pub target_y: Option<i32>,
+    #[doc = " How the input is extended beyond its borders."]
     pub edge_mode: FiltraTypesEdgeMode,
+    #[doc = " The distance between kernel cells as `(dx, dy)`. `None` means one pixel."]
     pub kernel_unit_length: Option<(f64, f64)>,
+    #[doc = " Whether alpha is left unchanged."]
     pub preserve_alpha: bool,
 }
 #[doc = " Read-only view of a `DiffuseLighting`."]
@@ -1408,73 +1464,101 @@ pub struct FiltraTypesDiffuseLighting {
 #[napi(object, js_name = "DisplacementMap", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesDisplacementMap {
+    #[doc = " The displacement scale."]
     pub scale: f64,
+    #[doc = " The channel of the second input moving pixels along x."]
     pub x_channel: FiltraTypesColorChannel,
+    #[doc = " The channel of the second input moving pixels along y."]
     pub y_channel: FiltraTypesColorChannel,
 }
 #[doc = " Plain view of a `DistantLight`."]
 #[napi(object, js_name = "DistantLight", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesDistantLight {
+    #[doc = " The direction in the XY plane in degrees, clockwise from the x-axis."]
     pub azimuth: f64,
+    #[doc = " The direction from the XY plane towards the z-axis in degrees."]
     pub elevation: f64,
 }
 #[doc = " Plain view of a `filtra_types::Color`."]
 #[napi(object, js_name = "Color", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesColor {
+    #[doc = " The red component."]
     pub r: f64,
+    #[doc = " The green component."]
     pub g: f64,
+    #[doc = " The blue component."]
     pub b: f64,
+    #[doc = " The alpha component."]
     pub a: f64,
 }
 #[doc = " Plain view of a `DropShadow`."]
 #[napi(object, js_name = "DropShadow", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesDropShadow {
+    #[doc = " The offset along the x-axis."]
     pub dx: f64,
+    #[doc = " The offset along the y-axis."]
     pub dy: f64,
+    #[doc = " The blur's standard deviation along the x-axis."]
     pub std_dev_x: f64,
+    #[doc = " The blur's standard deviation along the y-axis."]
     pub std_dev_y: f64,
+    #[doc = " The `flood-color` property."]
     pub color: FiltraTypesColor,
+    #[doc = " The `flood-opacity` property."]
     pub opacity: f64,
 }
 #[doc = " Plain view of a `Flood`."]
 #[napi(object, js_name = "Flood", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFlood {
+    #[doc = " The `flood-color` property."]
     pub color: FiltraTypesColor,
+    #[doc = " The `flood-opacity` property."]
     pub opacity: f64,
 }
 #[doc = " Plain view of a `GaussianBlur`."]
 #[napi(object, js_name = "GaussianBlur", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesGaussianBlur {
+    #[doc = " The standard deviation along the x-axis."]
     pub std_dev_x: f64,
+    #[doc = " The standard deviation along the y-axis."]
     pub std_dev_y: f64,
+    #[doc = " How the input is extended beyond its borders."]
     pub edge_mode: FiltraTypesEdgeMode,
 }
 #[doc = " Plain view of a `Morphology`."]
 #[napi(object, js_name = "Morphology", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesMorphology {
+    #[doc = " Whether to erode or dilate."]
     pub operator: FiltraTypesMorphologyOperator,
+    #[doc = " The kernel radius along the x-axis."]
     pub radius_x: f64,
+    #[doc = " The kernel radius along the y-axis."]
     pub radius_y: f64,
 }
 #[doc = " Plain view of a `Offset`."]
 #[napi(object, js_name = "Offset", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesOffset {
+    #[doc = " The offset along the x-axis."]
     pub dx: f64,
+    #[doc = " The offset along the y-axis."]
     pub dy: f64,
 }
 #[doc = " Plain view of a `PointLight`."]
 #[napi(object, js_name = "PointLight", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPointLight {
+    #[doc = " The x position."]
     pub x: f64,
+    #[doc = " The y position."]
     pub y: f64,
+    #[doc = " The z position, with positive z pointing towards the viewer."]
     pub z: f64,
 }
 #[doc = " Read-only view of a `SpecularLighting`."]
@@ -1486,33 +1570,51 @@ pub struct FiltraTypesSpecularLighting {
 #[napi(object, js_name = "SpotLight", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesSpotLight {
+    #[doc = " The x position."]
     pub x: f64,
+    #[doc = " The y position."]
     pub y: f64,
+    #[doc = " The z position, with positive z pointing towards the viewer."]
     pub z: f64,
+    #[doc = " The x position the light points at."]
     pub points_at_x: f64,
+    #[doc = " The y position the light points at."]
     pub points_at_y: f64,
+    #[doc = " The z position the light points at."]
     pub points_at_z: f64,
+    #[doc = " The exponent controlling how focused the light is."]
     pub specular_exponent: f64,
+    #[doc = " The cone's half-angle in degrees. `None` means no cone."]
     pub limiting_cone_angle: Option<f64>,
 }
 #[doc = " Plain view of a `Subregion`."]
 #[napi(object, js_name = "Subregion", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesSubregion {
+    #[doc = " The `x` attribute."]
     pub x: Option<f64>,
+    #[doc = " The `y` attribute."]
     pub y: Option<f64>,
+    #[doc = " The `width` attribute."]
     pub width: Option<f64>,
+    #[doc = " The `height` attribute."]
     pub height: Option<f64>,
 }
 #[doc = " Plain view of a `Turbulence`."]
 #[napi(object, js_name = "Turbulence", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesTurbulence {
+    #[doc = " The base frequency along the x-axis."]
     pub base_frequency_x: f64,
+    #[doc = " The base frequency along the y-axis."]
     pub base_frequency_y: f64,
+    #[doc = " The number of octaves."]
     pub num_octaves: i32,
+    #[doc = " The random seed, truncated towards zero."]
     pub seed: f64,
+    #[doc = " Whether the noise tiles seamlessly across the subregion."]
     pub stitch_tiles: bool,
+    #[doc = " The noise function."]
     pub kind: FiltraTypesTurbulenceType,
 }
 #[doc = " Read-only view of a `filtra_types::Node`."]
@@ -1529,6 +1631,8 @@ pub struct FiltraTypesColorMatrixPlain {
     pub r#type: String,
 }
 #[doc = " `ColorMatrix::Matrix`."]
+#[doc = ""]
+#[doc = " A 5×4 matrix in row-major order, applied to `[R, G, B, A, 1]`."]
 #[napi(object, js_name = "ColorMatrixMatrix", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesColorMatrixMatrix {
@@ -1538,6 +1642,8 @@ pub struct FiltraTypesColorMatrixMatrix {
     pub value: Vec<f64>,
 }
 #[doc = " `ColorMatrix::Saturate`."]
+#[doc = ""]
+#[doc = " A saturation adjustment, where 0 is fully desaturated and 1 is unchanged."]
 #[napi(object, js_name = "ColorMatrixSaturate", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesColorMatrixSaturate {
@@ -1547,6 +1653,8 @@ pub struct FiltraTypesColorMatrixSaturate {
     pub value: f64,
 }
 #[doc = " `ColorMatrix::HueRotate`."]
+#[doc = ""]
+#[doc = " A hue rotation in degrees."]
 #[napi(object, js_name = "ColorMatrixHueRotate", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesColorMatrixHueRotate {
@@ -1564,6 +1672,8 @@ pub type FiltraTypesColorMatrixUnion = Either4<
     FiltraTypesColorMatrixHueRotate,
 >;
 #[doc = " `FilterFunction::Blur`."]
+#[doc = ""]
+#[doc = " `blur()` with the standard deviation."]
 #[napi(object, js_name = "FilterFunctionBlur", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionBlur {
@@ -1573,6 +1683,8 @@ pub struct FiltraTypesFilterFunctionBlur {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Brightness`."]
+#[doc = ""]
+#[doc = " `brightness()` with the amount."]
 #[napi(
     object,
     js_name = "FilterFunctionBrightness",
@@ -1586,6 +1698,8 @@ pub struct FiltraTypesFilterFunctionBrightness {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Contrast`."]
+#[doc = ""]
+#[doc = " `contrast()` with the amount."]
 #[napi(object, js_name = "FilterFunctionContrast", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionContrast {
@@ -1595,6 +1709,8 @@ pub struct FiltraTypesFilterFunctionContrast {
     pub value: f64,
 }
 #[doc = " `FilterFunction::DropShadow`."]
+#[doc = ""]
+#[doc = " `drop-shadow()`."]
 #[napi(
     object,
     js_name = "FilterFunctionDropShadow",
@@ -1605,12 +1721,18 @@ pub struct FiltraTypesFilterFunctionDropShadow {
     #[doc = " Discriminant. Narrow on this."]
     #[napi(ts_type = "'dropShadow'")]
     pub r#type: String,
+    #[doc = " The shadow offset along the x-axis."]
     pub dx: f64,
+    #[doc = " The shadow offset along the y-axis."]
     pub dy: f64,
+    #[doc = " The standard deviation of the shadow blur."]
     pub std_dev: f64,
+    #[doc = " The shadow color."]
     pub color: FiltraTypesColor,
 }
 #[doc = " `FilterFunction::Grayscale`."]
+#[doc = ""]
+#[doc = " `grayscale()` with the amount, clamped to 1."]
 #[napi(
     object,
     js_name = "FilterFunctionGrayscale",
@@ -1624,6 +1746,8 @@ pub struct FiltraTypesFilterFunctionGrayscale {
     pub value: f64,
 }
 #[doc = " `FilterFunction::HueRotate`."]
+#[doc = ""]
+#[doc = " `hue-rotate()` with the angle in degrees."]
 #[napi(
     object,
     js_name = "FilterFunctionHueRotate",
@@ -1637,6 +1761,8 @@ pub struct FiltraTypesFilterFunctionHueRotate {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Invert`."]
+#[doc = ""]
+#[doc = " `invert()` with the amount, clamped to 1."]
 #[napi(object, js_name = "FilterFunctionInvert", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionInvert {
@@ -1646,6 +1772,8 @@ pub struct FiltraTypesFilterFunctionInvert {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Opacity`."]
+#[doc = ""]
+#[doc = " `opacity()` with the amount, clamped to 1."]
 #[napi(object, js_name = "FilterFunctionOpacity", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionOpacity {
@@ -1655,6 +1783,8 @@ pub struct FiltraTypesFilterFunctionOpacity {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Saturate`."]
+#[doc = ""]
+#[doc = " `saturate()` with the amount."]
 #[napi(object, js_name = "FilterFunctionSaturate", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionSaturate {
@@ -1664,6 +1794,8 @@ pub struct FiltraTypesFilterFunctionSaturate {
     pub value: f64,
 }
 #[doc = " `FilterFunction::Sepia`."]
+#[doc = ""]
+#[doc = " `sepia()` with the amount, clamped to 1."]
 #[napi(object, js_name = "FilterFunctionSepia", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesFilterFunctionSepia {
@@ -1695,6 +1827,8 @@ pub struct FiltraTypesInputPlain {
     pub r#type: String,
 }
 #[doc = " `Input::Result`."]
+#[doc = ""]
+#[doc = " The result of an earlier node of the same filter, by index."]
 #[napi(object, js_name = "InputResult", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesInputResult {
@@ -1707,6 +1841,8 @@ pub struct FiltraTypesInputResult {
 #[napi(js_name = "Input", namespace = "filtra_types")]
 pub type FiltraTypesInputUnion = Either<FiltraTypesInputPlain, FiltraTypesInputResult>;
 #[doc = " `LightSource::Distant`."]
+#[doc = ""]
+#[doc = " An infinitely distant light."]
 #[napi(object, js_name = "LightSourceDistant", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesLightSourceDistant {
@@ -1716,6 +1852,8 @@ pub struct FiltraTypesLightSourceDistant {
     pub value: FiltraTypesDistantLight,
 }
 #[doc = " `LightSource::Point`."]
+#[doc = ""]
+#[doc = " A point light."]
 #[napi(object, js_name = "LightSourcePoint", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesLightSourcePoint {
@@ -1725,6 +1863,8 @@ pub struct FiltraTypesLightSourcePoint {
     pub value: FiltraTypesPointLight,
 }
 #[doc = " `LightSource::Spot`."]
+#[doc = ""]
+#[doc = " A spot light."]
 #[napi(object, js_name = "LightSourceSpot", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesLightSourceSpot {
@@ -1738,6 +1878,8 @@ pub struct FiltraTypesLightSourceSpot {
 pub type FiltraTypesLightSourceUnion =
     Either3<FiltraTypesLightSourceDistant, FiltraTypesLightSourcePoint, FiltraTypesLightSourceSpot>;
 #[doc = " `Primitive::Blend`."]
+#[doc = ""]
+#[doc = " `feBlend`."]
 #[napi(object, js_name = "PrimitiveBlend", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveBlend {
@@ -1747,6 +1889,8 @@ pub struct FiltraTypesPrimitiveBlend {
     pub value: FiltraTypesBlend,
 }
 #[doc = " `Primitive::ColorMatrix`."]
+#[doc = ""]
+#[doc = " `feColorMatrix`."]
 #[napi(object, js_name = "PrimitiveColorMatrix", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveColorMatrix {
@@ -1756,6 +1900,8 @@ pub struct FiltraTypesPrimitiveColorMatrix {
     pub value: FiltraTypesColorMatrixUnion,
 }
 #[doc = " `Primitive::ComponentTransfer`."]
+#[doc = ""]
+#[doc = " `feComponentTransfer`."]
 #[napi(
     object,
     js_name = "PrimitiveComponentTransfer",
@@ -1769,6 +1915,8 @@ pub struct FiltraTypesPrimitiveComponentTransfer {
     pub value: FiltraTypesComponentTransfer,
 }
 #[doc = " `Primitive::Composite`."]
+#[doc = ""]
+#[doc = " `feComposite`."]
 #[napi(object, js_name = "PrimitiveComposite", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveComposite {
@@ -1778,6 +1926,8 @@ pub struct FiltraTypesPrimitiveComposite {
     pub value: FiltraTypesComposite,
 }
 #[doc = " `Primitive::ConvolveMatrix`."]
+#[doc = ""]
+#[doc = " `feConvolveMatrix`."]
 #[napi(
     object,
     js_name = "PrimitiveConvolveMatrix",
@@ -1804,6 +1954,8 @@ pub struct FiltraTypesPrimitiveDiffuseLighting {
     pub value: FiltraTypesDiffuseLighting,
 }
 #[doc = " `Primitive::DisplacementMap`."]
+#[doc = ""]
+#[doc = " `feDisplacementMap`."]
 #[napi(
     object,
     js_name = "PrimitiveDisplacementMap",
@@ -1817,6 +1969,8 @@ pub struct FiltraTypesPrimitiveDisplacementMap {
     pub value: FiltraTypesDisplacementMap,
 }
 #[doc = " `Primitive::DropShadow`."]
+#[doc = ""]
+#[doc = " `feDropShadow`."]
 #[napi(object, js_name = "PrimitiveDropShadow", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveDropShadow {
@@ -1826,6 +1980,8 @@ pub struct FiltraTypesPrimitiveDropShadow {
     pub value: FiltraTypesDropShadow,
 }
 #[doc = " `Primitive::Flood`."]
+#[doc = ""]
+#[doc = " `feFlood`."]
 #[napi(object, js_name = "PrimitiveFlood", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveFlood {
@@ -1835,6 +1991,8 @@ pub struct FiltraTypesPrimitiveFlood {
     pub value: FiltraTypesFlood,
 }
 #[doc = " `Primitive::GaussianBlur`."]
+#[doc = ""]
+#[doc = " `feGaussianBlur`."]
 #[napi(object, js_name = "PrimitiveGaussianBlur", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveGaussianBlur {
@@ -1857,6 +2015,8 @@ pub struct FiltraTypesPrimitiveImage {
     pub value: UsvgGroup,
 }
 #[doc = " `Primitive::Merge`."]
+#[doc = ""]
+#[doc = " `feMerge`."]
 #[napi(object, js_name = "PrimitiveMerge", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveMerge {
@@ -1865,6 +2025,8 @@ pub struct FiltraTypesPrimitiveMerge {
     pub r#type: String,
 }
 #[doc = " `Primitive::Morphology`."]
+#[doc = ""]
+#[doc = " `feMorphology`."]
 #[napi(object, js_name = "PrimitiveMorphology", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveMorphology {
@@ -1874,6 +2036,8 @@ pub struct FiltraTypesPrimitiveMorphology {
     pub value: FiltraTypesMorphology,
 }
 #[doc = " `Primitive::Offset`."]
+#[doc = ""]
+#[doc = " `feOffset`."]
 #[napi(object, js_name = "PrimitiveOffset", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveOffset {
@@ -1896,6 +2060,8 @@ pub struct FiltraTypesPrimitiveSpecularLighting {
     pub value: FiltraTypesSpecularLighting,
 }
 #[doc = " `Primitive::Tile`."]
+#[doc = ""]
+#[doc = " `feTile`."]
 #[napi(object, js_name = "PrimitiveTile", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveTile {
@@ -1904,6 +2070,8 @@ pub struct FiltraTypesPrimitiveTile {
     pub r#type: String,
 }
 #[doc = " `Primitive::Turbulence`."]
+#[doc = ""]
+#[doc = " `feTurbulence`."]
 #[napi(object, js_name = "PrimitiveTurbulence", namespace = "filtra_types")]
 #[derive(Clone)]
 pub struct FiltraTypesPrimitiveTurbulence {
@@ -2309,6 +2477,8 @@ pub struct FontdbSourceBinary {
     raw: napi_support::Slot<std::sync::Arc<dyn AsRef<[u8]> + Sync + Send>>,
 }
 #[doc = " `Source::File`."]
+#[doc = ""]
+#[doc = " A font's path."]
 #[napi(object, js_name = "SourceFile", namespace = "fontdb")]
 #[derive(Clone)]
 pub struct FontdbSourceFile {
@@ -6006,10 +6176,12 @@ impl UsvgFontdbResolver {
 }
 #[napi(namespace = "usvg")]
 impl UsvgFontdbResolver {
-    #[doc = " Creates a resolver whose database is created by `load` when text first"]
-    #[doc = " needs a font."]
+    #[doc = " Creates a `usvg.FontdbResolver` from `load`."]
     #[doc = ""]
-    #[doc = " If `load` panics, every later use of the resolver panics as well."]
+    #[doc = " `load` is the value itself: upstream takes a closure that returns it,"]
+    #[doc = " and JS passes the value, built before the call."]
+    #[doc = " It is shared as it is now: a change made to `load` later copies it"]
+    #[doc = " first, and is not seen here."]
     #[napi(constructor)]
     #[allow(clippy::redundant_closure)]
     pub fn new(load: &FontdbDatabase) -> Result<Self, String> {
@@ -7834,6 +8006,7 @@ impl UsvgFill {
 }
 #[napi(namespace = "usvg")]
 impl UsvgFill {
+    #[doc = " Fill paint."]
     #[napi(getter)]
     pub fn paint(&self) -> Result<UsvgPaintUnion, String> {
         let __inner = self.inner.get("Fill")?;
@@ -7843,6 +8016,7 @@ impl UsvgFill {
             usvg_paint_to_js(v.paint())
         })
     }
+    #[doc = " Fill opacity."]
     #[napi(getter)]
     pub fn opacity(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Fill")?;
@@ -7852,6 +8026,7 @@ impl UsvgFill {
             f64::from(v.opacity().get())
         })
     }
+    #[doc = " Fill rule."]
     #[napi(getter)]
     pub fn rule(&self) -> Result<UsvgFillRule, String> {
         let __inner = self.inner.get("Fill")?;
@@ -7894,6 +8069,7 @@ impl UsvgPositionedGlyph {
 }
 #[napi(namespace = "usvg")]
 impl UsvgPositionedGlyph {
+    #[doc = " Returns the font size for this glyph."]
     #[napi(getter)]
     pub fn font_size(&self) -> Result<f64, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7903,6 +8079,7 @@ impl UsvgPositionedGlyph {
             f64::from(v.font_size())
         })
     }
+    #[doc = " Returns the transform of glyph."]
     #[napi(getter)]
     pub fn transform(&self) -> Result<TinySkiaTransform, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7912,6 +8089,8 @@ impl UsvgPositionedGlyph {
             TinySkiaTransform::__from(v.transform())
         })
     }
+    #[doc = " Returns the transform of glyph, assuming that an outline"]
+    #[doc = " glyph is being used (i.e. from the `glyf` or `CFF/CFF2` table)."]
     #[napi(getter)]
     pub fn outline_transform(&self) -> Result<TinySkiaTransform, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7921,6 +8100,8 @@ impl UsvgPositionedGlyph {
             TinySkiaTransform::__from(v.outline_transform())
         })
     }
+    #[doc = " Returns the transform for the glyph, assuming that an SVG glyph is"]
+    #[doc = " being used."]
     #[napi(getter)]
     pub fn svg_transform(&self) -> Result<TinySkiaTransform, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7930,6 +8111,8 @@ impl UsvgPositionedGlyph {
             TinySkiaTransform::__from(v.svg_transform())
         })
     }
+    #[doc = " Returns the transform for the glyph, assuming that a COLR glyph is"]
+    #[doc = " being used."]
     #[napi(getter)]
     pub fn colr_transform(&self) -> Result<TinySkiaTransform, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7939,6 +8122,7 @@ impl UsvgPositionedGlyph {
             TinySkiaTransform::__from(v.colr_transform())
         })
     }
+    #[doc = " The ID of the glyph."]
     #[napi(getter)]
     pub fn id(&self) -> Result<u32, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7948,6 +8132,7 @@ impl UsvgPositionedGlyph {
             u32::from(v.id.0)
         })
     }
+    #[doc = " The text from the original string that corresponds to that glyph."]
     #[napi(getter)]
     pub fn text(&self) -> Result<String, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7957,6 +8142,8 @@ impl UsvgPositionedGlyph {
             v.text.clone().to_string()
         })
     }
+    #[doc = " The font the glyph should be taken from. Its data is available via"]
+    #[doc = " [`Tree::font`](crate::Tree::font)."]
     #[napi(getter)]
     pub fn font(&self) -> Result<UsvgFontKey, String> {
         let __inner = self.inner.get("PositionedGlyph")?;
@@ -7980,6 +8167,7 @@ impl UsvgSpan {
 }
 #[napi(namespace = "usvg")]
 impl UsvgSpan {
+    #[doc = " The fill of the span."]
     #[napi(getter)]
     pub fn fill(&self) -> Result<Option<UsvgFill>, String> {
         let __inner = self.inner.get("Span")?;
@@ -7989,6 +8177,7 @@ impl UsvgSpan {
             v.fill.clone().map(|x| UsvgFill::wrap(x.clone()))
         })
     }
+    #[doc = " The stroke of the span."]
     #[napi(getter)]
     pub fn stroke(&self) -> Result<Option<UsvgStroke>, String> {
         let __inner = self.inner.get("Span")?;
@@ -7998,6 +8187,7 @@ impl UsvgSpan {
             v.stroke.clone().map(|x| UsvgStroke::wrap(x.clone()))
         })
     }
+    #[doc = " The paint order of the span."]
     #[napi(getter)]
     pub fn paint_order(&self) -> Result<UsvgPaintOrder, String> {
         let __inner = self.inner.get("Span")?;
@@ -8007,6 +8197,7 @@ impl UsvgSpan {
             UsvgPaintOrder::from(v.paint_order)
         })
     }
+    #[doc = " The font size of the span."]
     #[napi(getter)]
     pub fn font_size(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Span")?;
@@ -8016,6 +8207,7 @@ impl UsvgSpan {
             f64::from(v.font_size.get())
         })
     }
+    #[doc = " Font variation settings for variable fonts."]
     #[napi(getter)]
     pub fn variations(&self) -> Result<Vec<UsvgFontVariation>, String> {
         let __inner = self.inner.get("Span")?;
@@ -8029,6 +8221,7 @@ impl UsvgSpan {
                 .collect()
         })
     }
+    #[doc = " Font optical sizing mode."]
     #[napi(getter)]
     pub fn font_optical_sizing(&self) -> Result<UsvgFontOpticalSizing, String> {
         let __inner = self.inner.get("Span")?;
@@ -8038,6 +8231,7 @@ impl UsvgSpan {
             UsvgFontOpticalSizing::from(v.font_optical_sizing)
         })
     }
+    #[doc = " The visibility of the span."]
     #[napi(getter)]
     pub fn visible(&self) -> Result<bool, String> {
         let __inner = self.inner.get("Span")?;
@@ -8047,6 +8241,7 @@ impl UsvgSpan {
             v.visible
         })
     }
+    #[doc = " The glyphs that make up the span."]
     #[napi(getter)]
     pub fn positioned_glyphs(&self) -> Result<Vec<UsvgPositionedGlyph>, String> {
         let __inner = self.inner.get("Span")?;
@@ -8060,6 +8255,8 @@ impl UsvgSpan {
                 .collect()
         })
     }
+    #[doc = " An underline text decoration of the span."]
+    #[doc = " Needs to be rendered before all glyphs."]
     #[napi(getter, ts_return_type = "Path | null")]
     pub fn underline(&self) -> Result<Option<UsvgPath>, String> {
         let __inner = self.inner.get("Span")?;
@@ -8071,6 +8268,8 @@ impl UsvgSpan {
                 .map(|x| UsvgPath::wrap(x.as_ref().clone()))
         })
     }
+    #[doc = " An overline text decoration of the span."]
+    #[doc = " Needs to be rendered before all glyphs."]
     #[napi(getter, ts_return_type = "Path | null")]
     pub fn overline(&self) -> Result<Option<UsvgPath>, String> {
         let __inner = self.inner.get("Span")?;
@@ -8082,6 +8281,8 @@ impl UsvgSpan {
                 .map(|x| UsvgPath::wrap(x.as_ref().clone()))
         })
     }
+    #[doc = " A line-through text decoration of the span."]
+    #[doc = " Needs to be rendered after all glyphs."]
     #[napi(getter, ts_return_type = "Path | null")]
     pub fn line_through(&self) -> Result<Option<UsvgPath>, String> {
         let __inner = self.inner.get("Span")?;
@@ -8116,6 +8317,7 @@ impl UsvgStroke {
 }
 #[napi(namespace = "usvg")]
 impl UsvgStroke {
+    #[doc = " Stroke paint."]
     #[napi(getter)]
     pub fn paint(&self) -> Result<UsvgPaintUnion, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8125,6 +8327,7 @@ impl UsvgStroke {
             usvg_paint_to_js(v.paint())
         })
     }
+    #[doc = " Stroke dash array."]
     #[napi(getter)]
     pub fn dasharray(&self) -> Result<Option<Vec<f64>>, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8135,6 +8338,7 @@ impl UsvgStroke {
                 .map(|v| v.iter().map(|x| f64::from(*x)).collect())
         })
     }
+    #[doc = " Stroke dash offset."]
     #[napi(getter)]
     pub fn dashoffset(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8144,6 +8348,7 @@ impl UsvgStroke {
             f64::from(v.dashoffset())
         })
     }
+    #[doc = " Stroke miter limit."]
     #[napi(getter)]
     pub fn miterlimit(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8153,6 +8358,7 @@ impl UsvgStroke {
             f64::from(v.miterlimit().get())
         })
     }
+    #[doc = " Stroke opacity."]
     #[napi(getter)]
     pub fn opacity(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8162,6 +8368,7 @@ impl UsvgStroke {
             f64::from(v.opacity().get())
         })
     }
+    #[doc = " Stroke width."]
     #[napi(getter)]
     pub fn width(&self) -> Result<f64, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8171,6 +8378,7 @@ impl UsvgStroke {
             f64::from(v.width().get())
         })
     }
+    #[doc = " Stroke linecap."]
     #[napi(getter)]
     pub fn linecap(&self) -> Result<UsvgLineCap, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8180,6 +8388,7 @@ impl UsvgStroke {
             UsvgLineCap::from(v.linecap())
         })
     }
+    #[doc = " Stroke linejoin."]
     #[napi(getter)]
     pub fn linejoin(&self) -> Result<UsvgLineJoin, String> {
         let __inner = self.inner.get("Stroke")?;
@@ -8203,6 +8412,7 @@ impl UsvgTextChunk {
 }
 #[napi(namespace = "usvg")]
 impl UsvgTextChunk {
+    #[doc = " An absolute X axis offset."]
     #[napi(getter)]
     pub fn x(&self) -> Result<Option<f64>, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8212,6 +8422,7 @@ impl UsvgTextChunk {
             v.x().map(f64::from)
         })
     }
+    #[doc = " An absolute Y axis offset."]
     #[napi(getter)]
     pub fn y(&self) -> Result<Option<f64>, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8221,6 +8432,7 @@ impl UsvgTextChunk {
             v.y().map(f64::from)
         })
     }
+    #[doc = " A text anchor."]
     #[napi(getter)]
     pub fn anchor(&self) -> Result<UsvgTextAnchor, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8230,6 +8442,7 @@ impl UsvgTextChunk {
             UsvgTextAnchor::from(v.anchor())
         })
     }
+    #[doc = " A list of text chunk style spans."]
     #[napi(getter)]
     pub fn spans(&self) -> Result<Vec<UsvgTextSpan>, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8242,6 +8455,7 @@ impl UsvgTextChunk {
                 .collect()
         })
     }
+    #[doc = " A text chunk flow."]
     #[napi(getter)]
     pub fn text_flow(&self) -> Result<UsvgTextFlowUnion, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8251,6 +8465,7 @@ impl UsvgTextChunk {
             usvg_text_flow_to_js(&v.text_flow())
         })
     }
+    #[doc = " A text chunk actual text."]
     #[napi(getter)]
     pub fn text(&self) -> Result<String, String> {
         let __inner = self.inner.get("TextChunk")?;
@@ -8274,6 +8489,7 @@ impl UsvgTextDecoration {
 }
 #[napi(namespace = "usvg")]
 impl UsvgTextDecoration {
+    #[doc = " An optional underline and its style."]
     #[napi(getter)]
     pub fn underline(&self) -> Result<Option<UsvgTextDecorationStyle>, String> {
         let __inner = self.inner.get("TextDecoration")?;
@@ -8284,6 +8500,7 @@ impl UsvgTextDecoration {
                 .map(|x| UsvgTextDecorationStyle::wrap(x.clone()))
         })
     }
+    #[doc = " An optional overline and its style."]
     #[napi(getter)]
     pub fn overline(&self) -> Result<Option<UsvgTextDecorationStyle>, String> {
         let __inner = self.inner.get("TextDecoration")?;
@@ -8294,6 +8511,7 @@ impl UsvgTextDecoration {
                 .map(|x| UsvgTextDecorationStyle::wrap(x.clone()))
         })
     }
+    #[doc = " An optional line-through and its style."]
     #[napi(getter)]
     pub fn line_through(&self) -> Result<Option<UsvgTextDecorationStyle>, String> {
         let __inner = self.inner.get("TextDecoration")?;
@@ -8318,6 +8536,7 @@ impl UsvgTextDecorationStyle {
 }
 #[napi(namespace = "usvg")]
 impl UsvgTextDecorationStyle {
+    #[doc = " A fill style."]
     #[napi(getter)]
     pub fn fill(&self) -> Result<Option<UsvgFill>, String> {
         let __inner = self.inner.get("TextDecorationStyle")?;
@@ -8327,6 +8546,7 @@ impl UsvgTextDecorationStyle {
             v.fill().map(|x| UsvgFill::wrap(x.clone()))
         })
     }
+    #[doc = " A stroke style."]
     #[napi(getter)]
     pub fn stroke(&self) -> Result<Option<UsvgStroke>, String> {
         let __inner = self.inner.get("TextDecorationStyle")?;
@@ -8336,6 +8556,7 @@ impl UsvgTextDecorationStyle {
             v.stroke().map(|x| UsvgStroke::wrap(x.clone()))
         })
     }
+    #[doc = " A paint order style."]
     #[napi(getter)]
     pub fn paint_order(&self) -> Result<UsvgPaintOrder, String> {
         let __inner = self.inner.get("TextDecorationStyle")?;
@@ -8359,6 +8580,9 @@ impl UsvgTextSpan {
 }
 #[napi(namespace = "usvg")]
 impl UsvgTextSpan {
+    #[doc = " A span start in bytes."]
+    #[doc = ""]
+    #[doc = " Offset is relative to the parent text chunk and not the parent text element."]
     #[napi(getter)]
     pub fn start(&self) -> Result<u32, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8368,6 +8592,9 @@ impl UsvgTextSpan {
             u32::try_from(v.start()).unwrap_or(u32::MAX)
         })
     }
+    #[doc = " A span end in bytes."]
+    #[doc = ""]
+    #[doc = " Offset is relative to the parent text chunk and not the parent text element."]
     #[napi(getter)]
     pub fn end(&self) -> Result<u32, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8377,6 +8604,7 @@ impl UsvgTextSpan {
             u32::try_from(v.end()).unwrap_or(u32::MAX)
         })
     }
+    #[doc = " A fill style."]
     #[napi(getter)]
     pub fn fill(&self) -> Result<Option<UsvgFill>, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8386,6 +8614,7 @@ impl UsvgTextSpan {
             v.fill().map(|x| UsvgFill::wrap(x.clone()))
         })
     }
+    #[doc = " A stroke style."]
     #[napi(getter)]
     pub fn stroke(&self) -> Result<Option<UsvgStroke>, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8395,6 +8624,7 @@ impl UsvgTextSpan {
             v.stroke().map(|x| UsvgStroke::wrap(x.clone()))
         })
     }
+    #[doc = " A paint order style."]
     #[napi(getter)]
     pub fn paint_order(&self) -> Result<UsvgPaintOrder, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8404,6 +8634,7 @@ impl UsvgTextSpan {
             UsvgPaintOrder::from(v.paint_order())
         })
     }
+    #[doc = " A font."]
     #[napi(getter)]
     pub fn font(&self) -> Result<UsvgFont, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8413,6 +8644,7 @@ impl UsvgTextSpan {
             UsvgFont::from(v.font())
         })
     }
+    #[doc = " A font size."]
     #[napi(getter)]
     pub fn font_size(&self) -> Result<f64, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8422,6 +8654,9 @@ impl UsvgTextSpan {
             f64::from(v.font_size().get())
         })
     }
+    #[doc = " Indicates that small caps should be used."]
+    #[doc = ""]
+    #[doc = " Set by `font-variant=\"small-caps\"`"]
     #[napi(getter)]
     pub fn small_caps(&self) -> Result<bool, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8431,6 +8666,9 @@ impl UsvgTextSpan {
             v.small_caps()
         })
     }
+    #[doc = " Indicates that a kerning should be applied."]
+    #[doc = ""]
+    #[doc = " Supports both `kerning` and `font-kerning` properties."]
     #[napi(getter)]
     pub fn apply_kerning(&self) -> Result<bool, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8440,6 +8678,11 @@ impl UsvgTextSpan {
             v.apply_kerning()
         })
     }
+    #[doc = " Font optical sizing mode."]
+    #[doc = ""]
+    #[doc = " When `Auto` (default), the `opsz` axis will be automatically set"]
+    #[doc = " to match the font size for variable fonts that support it."]
+    #[doc = " This matches the CSS `font-optical-sizing: auto` behavior."]
     #[napi(getter)]
     pub fn font_optical_sizing(&self) -> Result<UsvgFontOpticalSizing, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8449,6 +8692,7 @@ impl UsvgTextSpan {
             UsvgFontOpticalSizing::from(v.font_optical_sizing())
         })
     }
+    #[doc = " A span decorations."]
     #[napi(getter)]
     pub fn decoration(&self) -> Result<UsvgTextDecoration, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8460,6 +8704,7 @@ impl UsvgTextSpan {
             )
         })
     }
+    #[doc = " A span dominant baseline."]
     #[napi(getter)]
     pub fn dominant_baseline(&self) -> Result<UsvgDominantBaseline, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8469,6 +8714,7 @@ impl UsvgTextSpan {
             UsvgDominantBaseline::from(v.dominant_baseline())
         })
     }
+    #[doc = " A span alignment baseline."]
     #[napi(getter)]
     pub fn alignment_baseline(&self) -> Result<UsvgAlignmentBaseline, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8478,6 +8724,9 @@ impl UsvgTextSpan {
             UsvgAlignmentBaseline::from(v.alignment_baseline())
         })
     }
+    #[doc = " A list of all baseline shift that should be applied to this span."]
+    #[doc = ""]
+    #[doc = " Ordered from `text` element down to the actual `span` element."]
     #[napi(getter)]
     pub fn baseline_shift(&self) -> Result<Vec<UsvgBaselineShiftUnion>, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8490,6 +8739,7 @@ impl UsvgTextSpan {
                 .collect()
         })
     }
+    #[doc = " A visibility property."]
     #[napi(getter)]
     pub fn is_visible(&self) -> Result<bool, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8499,6 +8749,7 @@ impl UsvgTextSpan {
             v.is_visible()
         })
     }
+    #[doc = " A letter spacing property."]
     #[napi(getter)]
     pub fn letter_spacing(&self) -> Result<f64, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8508,6 +8759,7 @@ impl UsvgTextSpan {
             f64::from(v.letter_spacing())
         })
     }
+    #[doc = " A word spacing property."]
     #[napi(getter)]
     pub fn word_spacing(&self) -> Result<f64, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8517,6 +8769,7 @@ impl UsvgTextSpan {
             f64::from(v.word_spacing())
         })
     }
+    #[doc = " A text length property."]
     #[napi(getter)]
     pub fn text_length(&self) -> Result<Option<f64>, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8526,6 +8779,7 @@ impl UsvgTextSpan {
             v.text_length().map(f64::from)
         })
     }
+    #[doc = " A length adjust property."]
     #[napi(getter)]
     pub fn length_adjust(&self) -> Result<UsvgLengthAdjust, String> {
         let __inner = self.inner.get("TextSpan")?;
@@ -8906,6 +9160,7 @@ impl FiltraTypesDiffuseLighting {
 }
 #[napi(namespace = "filtra_types")]
 impl FiltraTypesDiffuseLighting {
+    #[doc = " The surface height where the input alpha is 1."]
     #[napi(getter)]
     pub fn surface_scale(&self) -> Result<f64, String> {
         let __inner = self.inner.get("DiffuseLighting")?;
@@ -8915,6 +9170,7 @@ impl FiltraTypesDiffuseLighting {
             f64::from(v.surface_scale)
         })
     }
+    #[doc = " The diffuse lighting constant `kd`."]
     #[napi(getter)]
     pub fn diffuse_constant(&self) -> Result<f64, String> {
         let __inner = self.inner.get("DiffuseLighting")?;
@@ -8924,6 +9180,7 @@ impl FiltraTypesDiffuseLighting {
             f64::from(v.diffuse_constant)
         })
     }
+    #[doc = " The distance between normal samples as `(dx, dy)`. `None` means one pixel."]
     #[napi(getter)]
     pub fn kernel_unit_length(&self) -> Result<Option<(f64, f64)>, String> {
         let __inner = self.inner.get("DiffuseLighting")?;
@@ -8936,6 +9193,7 @@ impl FiltraTypesDiffuseLighting {
                 .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1)))
         })
     }
+    #[doc = " The `lighting-color` property."]
     #[napi(getter)]
     pub fn lighting_color(&self) -> Result<FiltraTypesColor, String> {
         let __inner = self.inner.get("DiffuseLighting")?;
@@ -8945,6 +9203,7 @@ impl FiltraTypesDiffuseLighting {
             FiltraTypesColor::from(&v.lighting_color)
         })
     }
+    #[doc = " The light source."]
     #[napi(getter)]
     pub fn light_source(&self) -> Result<FiltraTypesLightSourceUnion, String> {
         let __inner = self.inner.get("DiffuseLighting")?;
@@ -9040,6 +9299,7 @@ impl FiltraTypesSpecularLighting {
 }
 #[napi(namespace = "filtra_types")]
 impl FiltraTypesSpecularLighting {
+    #[doc = " The surface height where the input alpha is 1."]
     #[napi(getter)]
     pub fn surface_scale(&self) -> Result<f64, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9049,6 +9309,7 @@ impl FiltraTypesSpecularLighting {
             f64::from(v.surface_scale)
         })
     }
+    #[doc = " The specular lighting constant `ks`."]
     #[napi(getter)]
     pub fn specular_constant(&self) -> Result<f64, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9058,6 +9319,7 @@ impl FiltraTypesSpecularLighting {
             f64::from(v.specular_constant)
         })
     }
+    #[doc = " The exponent of the specular term; larger is shinier."]
     #[napi(getter)]
     pub fn specular_exponent(&self) -> Result<f64, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9067,6 +9329,7 @@ impl FiltraTypesSpecularLighting {
             f64::from(v.specular_exponent)
         })
     }
+    #[doc = " The distance between normal samples as `(dx, dy)`. `None` means one pixel."]
     #[napi(getter)]
     pub fn kernel_unit_length(&self) -> Result<Option<(f64, f64)>, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9079,6 +9342,7 @@ impl FiltraTypesSpecularLighting {
                 .map(|(x0, x1)| (f64::from(*x0), f64::from(*x1)))
         })
     }
+    #[doc = " The `lighting-color` property."]
     #[napi(getter)]
     pub fn lighting_color(&self) -> Result<FiltraTypesColor, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9088,6 +9352,7 @@ impl FiltraTypesSpecularLighting {
             FiltraTypesColor::from(&v.lighting_color)
         })
     }
+    #[doc = " The light source."]
     #[napi(getter)]
     pub fn light_source(&self) -> Result<FiltraTypesLightSourceUnion, String> {
         let __inner = self.inner.get("SpecularLighting")?;
@@ -9157,6 +9422,7 @@ impl FiltraTypesNode {
 }
 #[napi(namespace = "filtra_types")]
 impl FiltraTypesNode {
+    #[doc = " The primitive."]
     #[napi(getter)]
     pub fn primitive(&self) -> Result<FiltraTypesPrimitiveUnion, String> {
         let __inner = self.inner.get("Node")?;
@@ -9168,6 +9434,7 @@ impl FiltraTypesNode {
             )
         })
     }
+    #[doc = " The inputs in the order the primitive takes them (`in`, `in2` or the merge nodes)."]
     #[napi(getter)]
     pub fn inputs(&self) -> Result<Vec<FiltraTypesInputUnion>, String> {
         let __inner = self.inner.get("Node")?;
@@ -9181,6 +9448,7 @@ impl FiltraTypesNode {
                 .collect()
         })
     }
+    #[doc = " The filter primitive subregion."]
     #[napi(getter)]
     pub fn subregion(&self) -> Result<FiltraTypesSubregion, String> {
         let __inner = self.inner.get("Node")?;
@@ -9190,6 +9458,7 @@ impl FiltraTypesNode {
             FiltraTypesSubregion::from(&v.subregion)
         })
     }
+    #[doc = " The `color-interpolation-filters` property."]
     #[napi(getter)]
     pub fn color_interpolation(&self) -> Result<FiltraTypesColorInterpolation, String> {
         let __inner = self.inner.get("Node")?;
@@ -10789,6 +11058,7 @@ impl FontdbFaceInfo {
 }
 #[napi(namespace = "fontdb")]
 impl FontdbFaceInfo {
+    #[doc = " An unique ID."]
     #[napi(getter)]
     pub fn id(&self) -> Result<FontdbID, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10798,6 +11068,10 @@ impl FontdbFaceInfo {
             FontdbID::__from(v.id)
         })
     }
+    #[doc = " A font source."]
+    #[doc = ""]
+    #[doc = " Note that multiple `FaceInfo` objects can reference the same data in case of"]
+    #[doc = " font collections, which means that they'll use the same Source."]
     #[napi(getter)]
     pub fn source(
         &self,
@@ -10809,6 +11083,7 @@ impl FontdbFaceInfo {
             fontdb_source_to_js(&v.source.clone())
         })
     }
+    #[doc = " A face index in the `source`."]
     #[napi(getter)]
     pub fn index(&self) -> Result<u32, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10818,6 +11093,18 @@ impl FontdbFaceInfo {
             v.index
         })
     }
+    #[doc = " A list of family names."]
+    #[doc = ""]
+    #[doc = " Contains pairs of Name + Language. Where the first family is always English US,"]
+    #[doc = " unless it's missing from the font."]
+    #[doc = ""]
+    #[doc = " Corresponds to a *Typographic Family* (ID 16) or a *Font Family* (ID 1) [name ID]"]
+    #[doc = " in a TrueType font."]
+    #[doc = ""]
+    #[doc = " This is not an *Extended Typographic Family* or a *Full Name*."]
+    #[doc = " Meaning it will contain _Arial_ and not _Arial Bold_."]
+    #[doc = ""]
+    #[doc = " [name ID]: https://docs.microsoft.com/en-us/typography/opentype/spec/name#name-ids"]
     #[napi(getter)]
     pub fn families(&self) -> Result<Vec<(String, FontdbLanguage)>, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10831,6 +11118,11 @@ impl FontdbFaceInfo {
                 .collect()
         })
     }
+    #[doc = " A PostScript name."]
+    #[doc = ""]
+    #[doc = " Corresponds to a *PostScript name* (6) [name ID] in a TrueType font."]
+    #[doc = ""]
+    #[doc = " [name ID]: https://docs.microsoft.com/en-us/typography/opentype/spec/name#name-ids"]
     #[napi(getter)]
     pub fn post_script_name(&self) -> Result<String, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10840,6 +11132,7 @@ impl FontdbFaceInfo {
             v.post_script_name.clone().to_string()
         })
     }
+    #[doc = " A font face style."]
     #[napi(getter)]
     pub fn style(&self) -> Result<FontdbStyle, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10849,6 +11142,7 @@ impl FontdbFaceInfo {
             FontdbStyle::from(v.style)
         })
     }
+    #[doc = " A font face weight."]
     #[napi(getter)]
     pub fn weight(&self) -> Result<u32, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10858,6 +11152,7 @@ impl FontdbFaceInfo {
             u32::from(v.weight.0)
         })
     }
+    #[doc = " A font face stretch."]
     #[napi(getter)]
     pub fn stretch(&self) -> Result<FontdbStretch, String> {
         let __inner = self.inner.get("FaceInfo")?;
@@ -10867,6 +11162,7 @@ impl FontdbFaceInfo {
             FontdbStretch::from(v.stretch)
         })
     }
+    #[doc = " Indicates that the font face is monospaced."]
     #[napi(getter)]
     pub fn monospaced(&self) -> Result<bool, String> {
         let __inner = self.inner.get("FaceInfo")?;

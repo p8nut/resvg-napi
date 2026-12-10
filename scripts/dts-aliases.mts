@@ -13,7 +13,9 @@
 // ignores them.
 //
 // It also declares `private constructor()` in each class with none
-// (`privateConstructors`), so TypeScript refuses what napi refuses.
+// (`privateConstructors`), so TypeScript refuses what napi refuses, and a
+// `#private` brand in every class (`brands`), so a class is nominal: an
+// instance of another class, or a plain object, is not one.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /**
@@ -55,12 +57,32 @@ export function privateConstructors(text: string): string {
   return out.join('\n');
 }
 
+/**
+ * `text` with `#private` in every class that has none: what `tsc` declares
+ * for a class with private fields, which makes it nominal. TypeScript
+ * compares classes by their members, so without it `tree.font(db)` compiles
+ * (a `fontdb.Database` has every member of a `usvg.FontKey`, which has none)
+ * and throws at runtime: napi checks the class. With it, only an instance of
+ * the class itself, which napi made, is one.
+ */
+export function brands(text: string): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    out.push(line);
+    const head = line.match(/^(\s*)export (?:declare )?class [\w$]+\b.*\{$/);
+    if (head && lines[i + 1] !== `${head[1]}  #private`) out.push(`${head[1]}  #private`);
+  }
+  return out.join('\n');
+}
+
 if (import.meta.main) {
   const given = process.argv.slice(2);
   const files = given.length ? given : ['index.d.ts', 'resvg-napi.wasi.d.cts'].filter((f) => existsSync(f));
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
-    const kept = privateConstructors(dropAliases(text));
+    const kept = brands(privateConstructors(dropAliases(text)));
     if (kept !== text) writeFileSync(f, kept);
   }
 }

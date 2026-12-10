@@ -550,8 +550,9 @@ does this. Copied out on each read.",
                         ty_str(ty)
                     ));
                 };
+                let doc = info.docs.get(&format!("{n}.0")).into_iter().flatten();
                 (
-                    vec![quote!(pub value: #fty,)],
+                    vec![quote!(#(#doc)* pub value: #fty,)],
                     quote!(#up::#vid(v)),
                     vec![quote!(value: #expr,)],
                 )
@@ -648,7 +649,8 @@ does this. Copied out on each read.",
                             ty_str(ty)
                         ));
                     };
-                    decls.push(quote!(pub #id: #fty,));
+                    let doc = info.docs.get(&format!("{n}.{fname}")).into_iter().flatten();
+                    decls.push(quote!(#(#doc)* pub #id: #fty,));
                     binds.push(quote!(#id));
                     inits.push(quote!(#id: #expr,));
                 }
@@ -657,8 +659,16 @@ does this. Copied out on each read.",
         };
 
         let doc = format!(" `{name}::{n}`.");
+        // What upstream says of the variant, after its name.
+        let variant_doc = info
+            .docs
+            .get(n)
+            .map(|d| std::iter::once(quote!(#[doc = ""])).chain(d.iter().cloned()))
+            .into_iter()
+            .flatten();
         items.extend(quote! {
             #[doc = #doc]
+            #(#variant_doc)*
             #[napi(object)]
             #[derive(Clone)]
             pub struct #sid {
@@ -1142,6 +1152,32 @@ pub fn data_members(
     (out, skipped, reached)
 }
 
+/// The doc of each member [`data_members`] reads off `ty`, by name: an
+/// accessor's, else the field's, as `data_members` prefers them. What a
+/// plain object's field and a read-only class's getter say, as upstream
+/// said it; a member upstream left undocumented has none.
+pub fn member_docs(files: &[syn::File], ty: &str) -> BTreeMap<String, Vec<TokenStream>> {
+    let mut out: BTreeMap<String, Vec<TokenStream>> = BTreeMap::new();
+    for imp in inherent_impls(files, ty) {
+        for it in &imp.items {
+            let ImplItem::Fn(f) = it else { continue };
+            if !is_pub(&f.vis) || f.sig.inputs.len() != 1 {
+                continue;
+            }
+            out.entry(f.sig.ident.to_string())
+                .or_insert_with(|| docs(&f.attrs));
+        }
+    }
+    if let Some(Fields::Named(named)) = struct_fields_opt(files, ty) {
+        for f in named.named.iter().filter(|f| is_pub(&f.vis)) {
+            if let Some(id) = &f.ident {
+                out.entry(id.to_string()).or_insert_with(|| docs(&f.attrs));
+            }
+        }
+    }
+    out
+}
+
 /// Strict `#[napi(object)]`: emitted only when *every* member maps, so the value
 /// is a faithful copy that could also be rebuilt.
 pub fn object_struct(
@@ -1160,11 +1196,13 @@ pub fn object_struct(
     }
     let name = data_ident(ty);
     let up = upstream_path(ty, modules, root);
+    let docs = member_docs(files, bare(ty));
     let decls = members.iter().map(|m| {
         let (id, t) = (&m.id, &m.jsty);
+        let doc = docs.get(&id.to_string()).into_iter().flatten();
         match napi_name_clash(t) {
-            Some((field_ty, _)) => quote!(#[napi(ts_type = #field_ty)] pub #id: #t,),
-            None => quote!(pub #id: #t,),
+            Some((field_ty, _)) => quote!(#(#doc)* #[napi(ts_type = #field_ty)] pub #id: #t,),
+            None => quote!(#(#doc)* pub #id: #t,),
         }
     });
     let inits = members.iter().map(|m| {
@@ -1206,14 +1244,17 @@ pub fn value_class(
     }
     let name = data_ident(ty);
     let up = upstream_path(ty, modules, root);
+    let docs = member_docs(files, bare(ty));
     let getters = members.iter().map(|m| {
         let (id, t, e) = (&m.id, &m.jsty, &m.value);
+        let doc = docs.get(&id.to_string()).into_iter().flatten();
         let attr = match napi_name_clash(t) {
             Some((_, ret_ty)) => quote!(#[napi(getter, ts_return_type = #ret_ty)]),
             None => quote!(#[napi(getter)]),
         };
         let v = (!m.stepped).then(|| quote!(let v = __p.get();));
         quote! {
+            #(#doc)*
             #attr
             pub fn #id(&self) -> #t {
                 let __p = &self.inner;
@@ -2832,5 +2873,96 @@ mod tests {
         let (code, blocking, _) = object_struct(&files, "Pen", &vocab, &modules, &root);
         assert!(code.is_empty());
         assert_eq!(report(&blocking), ["handle: Handle"]);
+    }
+    /// A plain object's fields and a read-only class's getters say what the
+    /// upstream member says: an accessor's doc over the field's of its name,
+    /// none for one upstream left undocumented. A payload enum's object
+    /// carries its variant's doc and its fields' docs.
+    #[test]
+    fn members_carry_their_upstream_docs() {
+        let file: syn::File = syn::parse_quote! {
+            pub struct Dot {
+                /// The field's `x`.
+                pub x: f32,
+                /// The field's `y`.
+                pub y: f32,
+                pub z: f32,
+            }
+            impl Dot {
+                /// The accessor's `y`.
+                pub fn y(&self) -> f32 { self.y }
+            }
+            pub enum Ramp {
+                /// A straight ramp.
+                Linear {
+                    /// The slope.
+                    slope: f32,
+                    offset: f32,
+                },
+                /// A stepped ramp.
+                Steps(u32),
+                Flat,
+            }
+        };
+        let files = vec![file];
+        let docs = member_docs(&files, "Dot");
+        // `///` parses as a raw string: compared by its text.
+        let doc = |k: &str| {
+            docs[k]
+                .iter()
+                .map(|t| t.to_string().replace("r\"", "\""))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(doc("x"), [quote!(#[doc = " The field's `x`."]).to_string()]);
+        assert_eq!(
+            doc("y"),
+            [quote!(#[doc = " The accessor's `y`."]).to_string()]
+        );
+        assert!(doc("z").is_empty());
+
+        let vocab = Vocab::default();
+        let (modules, root) = (BTreeMap::new(), quote!(up));
+        let flat = |t: TokenStream| {
+            t.to_string()
+                .replace("r\"", "\"")
+                .split_whitespace()
+                .collect::<String>()
+        };
+        let (code, blocking, _) = object_struct(&files, "Dot", &vocab, &modules, &root);
+        assert!(blocking.is_empty());
+        let code = flat(code);
+        for want in [
+            quote!(#[doc = " The field's `x`."] pub x: f64,),
+            quote!(#[doc = " The accessor's `y`."] pub y: f64,),
+        ] {
+            assert!(
+                code.contains(&flat(want.clone())),
+                "missing {want} in {code}"
+            );
+        }
+        let (code, _, _) = value_class(&files, "Dot", &vocab, &modules, &root);
+        let want = quote!(#[doc = " The field's `x`."] #[napi(getter)] pub fn x);
+        assert!(
+            flat(code.clone()).contains(&flat(want.clone())),
+            "missing {want} in {code}"
+        );
+
+        let payload =
+            crate::vocab::payload_enums(&files, "", &BTreeSet::new(), "up", &Config::default());
+        let vocab = Vocab {
+            payload: payload.clone(),
+            ..Vocab::default()
+        };
+        let code = flat(payload_enum_code("Ramp", &payload["Ramp"], &vocab, &modules).unwrap());
+        for want in [
+            quote!(#[doc = " `Ramp::Linear`."] #[doc = ""] #[doc = " A straight ramp."]),
+            quote!(#[doc = " The slope."] pub slope: f64, pub offset: f64,),
+            quote!(#[doc = " `Ramp::Steps`."] #[doc = ""] #[doc = " A stepped ramp."]),
+        ] {
+            assert!(
+                code.contains(&flat(want.clone())),
+                "missing {want} in {code}"
+            );
+        }
     }
 }

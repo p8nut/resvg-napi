@@ -361,13 +361,7 @@ pub fn option_object(
     // so a misspelt key, or one a field had before upstream moved it, would
     // set nothing in silence. `Config::former_keys` says where the moved
     // ones went.
-    let js_name = match vocab
-        .config
-        .namespace_of(&root.to_string().replace(' ', ""))
-    {
-        Some(ns) => format!("{ns}.{ty}"),
-        None => ty.to_string(),
-    };
+    let js_name = vocab.config.js_name(&root.to_string().replace(' ', ""), ty);
     let former: Vec<TokenStream> = vocab
         .config
         .former_keys

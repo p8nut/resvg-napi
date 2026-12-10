@@ -279,6 +279,10 @@ parameter `R: Into<X>`. The value is converted before the call and moved into
 
 - Laziness is dropped: JS built the value already. `FontdbResolver.system()`,
   which upstream builds with a closure of its own, stays lazy.
+- The doc follows. Upstream's paragraphs naming the argument describe the
+  closure ("created by `load` when text first needs a font") and are dropped;
+  a note says JS passes the value, and for a copy-on-write class that it is
+  shared as it is at the call.
 - The value is a snapshot. A `fontdb.Database` is copy-on-write behind an
   `Arc`, so the resolver shares it as it is at the call: loading a font into
   `db` afterwards copies the database first, and the resolver keeps the
@@ -319,6 +323,18 @@ an earlier version had says where it went instead, from
   (`tree.font(glyph.font)`). The `.d.ts` declares `private constructor()` in every
   class with no constructor, so TypeScript refuses `new usvg.FontKey()` as
   napi does at run time.
+- **Classes are nominal in the `.d.ts`.** TypeScript compares classes by
+  their members, and a `usvg.FontKey` has none JS reads: `tree.font(db)`
+  compiled and threw at run time. Every class declares `#private`, as `tsc`
+  does for a class with private fields, so only an instance of the class
+  itself is one, as napi checks at run time. This mirrors Rust, whose
+  types are nominal: distinct per crate path (`tiny_skia::Color` is not
+  `svgtypes::Color`), and two versions of a crate do not mix. So here too:
+  TypeScript never assigns one `#private` class to another declared
+  elsewhere, so two installed copies of resvg-napi do not mix, and neither
+  do `index.d.ts` and the wasm package's own declarations
+  (`resvg-napi.wasi.d.cts`). `resvg-napi-wasm32-wasi` is an internal
+  platform package: import types from `resvg-napi`.
 - **`filtra_types`** is the crate usvg 0.51 re-exports as
   `usvg::filtra_types`, its filter graph. It is a namespace of its own, as
   every crate is (Q21), and its generic types are read as one instantiation,

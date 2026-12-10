@@ -201,10 +201,8 @@ impl Classes<'_> {
             // options go (the signal one place early) throws a `TypeError`
             // instead of reading as an empty object.
             let ts = format!(
-                "{}.{last} | undefined | null",
-                self.config
-                    .namespace_of(self.sources[s].root)
-                    .unwrap_or_default()
+                "{} | undefined | null",
+                self.config.js_name(self.sources[s].root, last)
             );
             let param = quote!(#[napi(ts_arg_type = #ts)] #pat: Option<Unknown>);
             let (pos, sig) = (

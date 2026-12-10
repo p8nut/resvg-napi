@@ -646,10 +646,12 @@ the parse options, and the filter graph into a crate of its own.
   bytes:
 
 ```js
-const data = tree.font(glyph.font)
-const faces = new fontdb.Database()
-faces.loadFontData(data.asBytes())
-faces.faces().find((face) => face.index === data.index)?.families[0][0]   // 'DejaVu Sans'
+const data = tree.font(glyph.font)   // null if the tree has no such font
+if (data) {
+  const faces = new fontdb.Database()
+  faces.loadFontData(data.asBytes())
+  faces.faces().find((face) => face.index === data.index)?.families[0][0]   // e.g. 'DejaVu Sans'
+}
 ```
 
 The filter types are in `filtra_types`. `filter.primitives()` is

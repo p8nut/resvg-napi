@@ -636,9 +636,13 @@ the parse options, and the filter graph into a crate of its own.
 - The helpers' signatures are the same, but their `fontdb` option is gone:
   passing it throws a `TypeError`. Pass `fonts` (a `fontdb.Database`).
 - The helpers' default `fontFamily` is the family the database maps
-  `sans-serif` to (when it has a face), not usvg's `Times New Roman`, and their system database points each generic family
-  whose face is missing to an installed one, so unstyled text draws on a
-  machine without Times New Roman.
+  `sans-serif` to (when it has a face), not usvg's `Times New Roman`. Their
+  system database points each generic family whose face is missing to an
+  installed one, so unstyled text draws on a machine without Times New Roman.
+- Classes are nominal in TypeScript, as the Rust types are: `tree.font(db)`
+  no longer compiles. Two copies of resvg-napi do not mix, and neither do the
+  types of the internal `resvg-napi-wasm32-wasi` package: import types from
+  `resvg-napi`.
 - `usvg.Tree.fontdb()` is gone, with no replacement: read fonts through
   `tree.font(key)`. A glyph's `font` is a `usvg.FontKey`, not a `fontdb.ID`:
   its bytes are `tree.font(glyph.font)?.asBytes()` ([Fonts](#fonts)). Its

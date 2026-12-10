@@ -46,9 +46,56 @@ function refuseFontdb(options) {
         throw new TypeError('fontdb: removed with resvg 0.51; pass `fonts` (a fontdb.Database) instead');
     }
 }
+/**
+ * The family the helpers parse with when the SVG names none: the database's
+ * sans-serif family, when it has a face. usvg's own default, Times New Roman,
+ * is missing on most Linux systems. `usvg.Options.fontFamily` is a family
+ * name, not a CSS list: `'sans-serif'` there would name no face.
+ */
+function defaultFamily(fonts) {
+    const sans = { type: 'sansSerif' };
+    return fonts && fonts.query({ families: [sans] }) !== null ? fonts.familyName(sans) : undefined;
+}
 /** Keys the helpers read themselves; everything else is `usvg.Options`. */
-function usvgOptions({ fonts, images, resourcesRoot, signal, imageHrefResolver, fontResolver, width, height, scale, background, crop, maxPixels, ...options }) {
-    return options;
+function usvgOptions({ fonts, images, resourcesRoot, signal, imageHrefResolver, fontResolver, width, height, scale, background, crop, maxPixels, ...options }, db) {
+    return { ...options, fontFamily: options.fontFamily ?? defaultFamily(db) };
+}
+/**
+ * For each generic family (`fontdb.Database.setSerifFamily`...): the setter,
+ * and families that fit it, tried in order. fontdb's defaults name faces
+ * often absent (on Linux: FreeSerif, FreeMono...), where a fontconfig
+ * system would substitute; these are the common ones on Linux, macOS and
+ * Windows.
+ */
+const GENERICS = [
+    // First: the others fall back to it.
+    ['sansSerif', 'setSansSerifFamily',
+        ['Arial', 'Helvetica', 'DejaVu Sans', 'Liberation Sans', 'Noto Sans', 'Cantarell', 'Ubuntu']],
+    ['serif', 'setSerifFamily',
+        ['Times New Roman', 'Times', 'DejaVu Serif', 'Liberation Serif', 'Noto Serif', 'Georgia']],
+    ['monospace', 'setMonospaceFamily',
+        ['Courier New', 'Courier', 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', 'Menlo', 'Consolas']],
+    ['cursive', 'setCursiveFamily', ['Comic Sans MS', 'Apple Chancery', 'URW Chancery L', 'Z003']],
+    ['fantasy', 'setFantasyFamily', ['Impact', 'Papyrus', 'Luminari']],
+];
+/**
+ * Points every generic family whose configured family has no face in `db`
+ * to one that has: the first of `GENERICS` installed, else the sans-serif
+ * family, else the first installed family in sort order. A generic
+ * that resolves is left alone; an empty database is.
+ */
+function settleGenerics(db) {
+    const has = (family) => db.query({ families: [family] }) !== null;
+    // Listing the faces converts every one: only when nothing else fits.
+    const first = () => db.faces().map((f) => f.families[0]?.[0]).filter((n) => n !== undefined).sort()[0];
+    for (const [type, set, candidates] of GENERICS) {
+        if (has({ type }))
+            continue;
+        const family = candidates.find((value) => has({ type: 'name', value }))
+            ?? (has({ type: 'sansSerif' }) ? db.familyName({ type: 'sansSerif' }) : first());
+        if (family !== undefined)
+            db[set](family);
+    }
 }
 // --- Numbers, as Rust computes them ------------------------------------------
 //
@@ -314,7 +361,8 @@ export function guardedParse(binding, options = {}) {
     const { usvg, guard } = binding;
     refuseFontdb(options);
     const { images, resourcesRoot, fonts, ...parseOptions } = options;
-    return (svg) => usvg.Tree.fromStr(svg, parseOptions, {
+    const opts = { ...parseOptions, fontFamily: parseOptions.fontFamily ?? defaultFamily(fonts) };
+    return (svg) => usvg.Tree.fromStr(svg, opts, {
         imageHref: new guard.ImageHrefResolver({ images, resourcesRoot }),
         font: new guard.FontResolver(fonts),
     });
@@ -423,6 +471,7 @@ function build(binding) {
         if (!system) {
             const db = new fontdb.Database();
             db.loadSystemFonts();
+            settleGenerics(db);
             system = db;
         }
         return system;
@@ -434,6 +483,7 @@ function build(binding) {
             const db = new fontdb.Database();
             try {
                 await db.loadSystemFontsAsync();
+                settleGenerics(db);
             }
             catch (e) {
                 pending = null;
@@ -502,7 +552,7 @@ function build(binding) {
             const families = options.fontResolver ?? new guard.FontResolver(fonts);
             if (!options.fontResolver)
                 owned.push(families);
-            const opts = usvgOptions(options);
+            const opts = usvgOptions(options, fonts);
             return { opts, resolvers: { imageHref: images, font: families }, images, families, owned };
         }
         catch (e) {

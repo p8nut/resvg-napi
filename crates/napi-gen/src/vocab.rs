@@ -155,6 +155,11 @@ pub struct PayloadEnum {
     /// only under one of its features has its arm built under the same cfg
     /// (`cfg::of`), or the match names a variant that is not there.
     pub cfgs: BTreeMap<String, Vec<syn::Attribute>>,
+    /// The docs of the variants, by `Variant`, and of their fields, by
+    /// `Variant.field` (`Variant.0` for one unnamed field, JS's `value`):
+    /// what each variant's object and its fields say. One upstream left
+    /// undocumented has none.
+    pub docs: BTreeMap<String, Vec<TokenStream>>,
 }
 
 impl PayloadEnum {
@@ -538,12 +543,28 @@ pub fn payload_enums(
                     (!c.is_empty()).then(|| (v.ident.to_string(), c))
                 })
                 .collect();
+            let docs = e
+                .variants
+                .iter()
+                .flat_map(|v| {
+                    let fields = v.fields.iter().enumerate().map(move |(i, f)| {
+                        let field = match &f.ident {
+                            Some(id) => id.to_string(),
+                            None => i.to_string(),
+                        };
+                        (format!("{}.{field}", v.ident), docs(&f.attrs))
+                    });
+                    std::iter::once((v.ident.to_string(), docs(&v.attrs))).chain(fields)
+                })
+                .filter(|(_, d)| !d.is_empty())
+                .collect();
             out.insert(
                 e.ident.to_string(),
                 PayloadEnum {
                     variants,
                     root: root.to_string(),
                     cfgs,
+                    docs,
                 },
             );
         }

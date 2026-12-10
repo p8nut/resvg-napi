@@ -386,10 +386,15 @@ export declare namespace fx {
   export interface Link {
     act: fx.Act
     inputs: Array<fx.Input>
+    /** Where the act centres, or the middle: an optional integer. */
     target?: number
+    /** How many times it repeats, or once. */
     repeat?: number
+    /** Whether it keeps alpha, or as the act decides. */
     keepAlpha?: boolean
+    /** Its unit, or the grid's: an optional pair. */
     unit?: [number, number]
+    /** How often it runs, or once. */
     rate?: fx.FxRate
   }
   /** Any variant of `Tone`. */
@@ -649,7 +654,10 @@ export declare namespace toy {
    */
   export class Dictionary {
     #private
-    /** Loads its words with `load`, once, the first time it spells. */
+    /**
+     * `load` is the value itself: upstream takes a closure that returns it,
+     * and JS passes the value, built before the call.
+     */
     constructor(load: toy.Words)
     /** Over words loaded already, shared rather than copied. */
     static of(words: toy.Words): toy.Dictionary
@@ -722,12 +730,19 @@ export declare namespace toy {
   export class Entry {
     #private
     private constructor()
+    /** Replaced by `push_entry`, whatever it was. */
     get key(): toy.Key
+    /** Where its bytes come from: an input enum. */
     get origin(): toy.OriginInline | toy.OriginPath | toy.OriginPinned
     get index(): number
+    /**
+     * Names with a direction, a list of pairs. Never empty: the toy
+     * binding says so (`Config::non_empty`).
+     */
     get names(): Array<[string, toy.Direction]>
     get label(): string
     get direction(): toy.Direction
+    /** A number newtype. */
     get minLen(): number
     get on(): boolean
     /**
@@ -747,11 +762,20 @@ export declare namespace toy {
     private constructor()
     get layer(): toy.Layer
     get shades(): Array<toy.Shade>
+    /** What the frame holds: the layer `inset` (the dot `i`). */
     get content(): toy.Content
+    /** The frame behind this one, if any. */
     get backdrop(): toy.Frame | null
+    /** An `f64`, read as it is: `0.1`, not the `f32` nearest it. */
     get zoom(): number
+    /** A list of `f64`, read as they are. */
     get weights(): Array<number>
+    /** An `i16`, widened to a JS number. */
     get tilt(): number
+    /**
+     * Four ASCII bytes, an OpenType-like tag: a string in JS once the toy
+     * binding lists `[u8; 4]` (`Config::tag4_types`).
+     */
     get code(): string
     /**
      * Drops this instance's value now, not at garbage collection: every later
@@ -1051,6 +1075,9 @@ export declare namespace toy {
     /**
      * The prefix made only once it is needed: a zero-input closure, which
      * JS hands its result instead.
+     *
+     * `prefix` is the value itself: upstream takes a closure that returns it,
+     * and JS passes the value, built before the call.
      */
     static prefixed(prefix: string): toy.Upper
     prefix(): string
@@ -1346,7 +1373,11 @@ export declare namespace toy {
   export const enum PaintErrorCode {
     OutOfBounds = 'OutOfBounds',
   }
-  /** `PaintError::OutOfBounds`. */
+  /**
+   * `PaintError::OutOfBounds`.
+   *
+   * The point is off the canvas.
+   */
   export interface PaintErrorOutOfBounds {
     /** Discriminant. Narrow on this. */
     type: 'outOfBounds'
@@ -1441,7 +1472,11 @@ export declare namespace toy {
   export const SCALE: number
   /** Any variant of `Shade`. */
   export type Shade = toy.ShadePlain | toy.ShadeNamed
-  /** `Shade::Named`. */
+  /**
+   * `Shade::Named`.
+   *
+   * A named colour.
+   */
   export interface ShadeNamed {
     /** Discriminant. Narrow on this. */
     type: 'named'

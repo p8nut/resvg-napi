@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropAliases, privateConstructors } from './dts-aliases.mts';
+import { brands, dropAliases, privateConstructors } from './dts-aliases.mts';
 
 test('drops the alias napi prints after a class, and nothing else', () => {
   const text = [
@@ -74,4 +74,44 @@ test('declares a private constructor in a class with none, once', () => {
     ].join('\n'),
   );
   assert.equal(privateConstructors(once), once);
+});
+
+test('brands every class with #private, once, before its members', () => {
+  const text = [
+    'export declare namespace usvg {',
+    '  export class Key {',
+    '    private constructor()',
+    '  }',
+    '}',
+    'export declare class Counter {',
+    '  constructor()',
+    '}',
+    'export interface Plain {',
+    '  n: number',
+    '}',
+  ].join('\n');
+  const once = brands(text);
+  assert.equal(
+    once,
+    [
+      'export declare namespace usvg {',
+      '  export class Key {',
+      '    #private',
+      '    private constructor()',
+      '  }',
+      '}',
+      'export declare class Counter {',
+      '  #private',
+      '  constructor()',
+      '}',
+      'export interface Plain {',
+      '  n: number',
+      '}',
+    ].join('\n'),
+  );
+  assert.equal(brands(once), once);
+  // With the private constructor, in the order the script runs them.
+  const both = brands(privateConstructors('export declare class K {\n}'));
+  assert.equal(both, 'export declare class K {\n  #private\n  private constructor()\n}');
+  assert.equal(brands(privateConstructors(both)), both);
 });

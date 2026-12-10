@@ -635,8 +635,8 @@ the parse options, and the filter graph into a crate of its own.
   place throws a `TypeError`.
 - The helpers' signatures are the same, but their `fontdb` option is gone:
   passing it throws a `TypeError`. Pass `fonts` (a `fontdb.Database`).
-- The helpers' default `fontFamily` is `sans-serif`, not usvg's
-  `Times New Roman`, and their system database points each generic family
+- The helpers' default `fontFamily` is the family the database maps
+  `sans-serif` to (when it has a face), not usvg's `Times New Roman`, and their system database points each generic family
   whose face is missing to an installed one, so unstyled text draws on a
   machine without Times New Roman.
 - `usvg.Tree.fontdb()` is gone, with no replacement: read fonts through

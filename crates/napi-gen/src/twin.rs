@@ -44,7 +44,9 @@ impl Classes<'_> {
     /// on the main thread into an owned `Send` value, the expression the
     /// worker passes, and whether that statement leases the argument. An
     /// `Err` says why it cannot cross. `call` is the twin's JS name
-    /// (`ns.Class.nameAsync`), for what an argument it refuses throws.
+    /// (`ns.Class.nameAsync`), for what an argument it refuses throws, and
+    /// `at` the argument's JS position and the signal's, from 1.
+    #[allow(clippy::too_many_arguments)]
     fn twin_arg(
         &self,
         ctx: usize,
@@ -53,6 +55,7 @@ impl Classes<'_> {
         ty: &Type,
         bounds: &BTreeMap<String, Option<Bound>>,
         call: &str,
+        at: (usize, usize),
     ) -> Result<(TokenStream, Option<TokenStream>, TokenStream, bool), String> {
         let name = lower_camel(&pat.to_string());
         let tmp = format_ident!("__{pat}");
@@ -204,7 +207,14 @@ impl Classes<'_> {
                     .unwrap_or_default()
             );
             let param = quote!(#[napi(ts_arg_type = #ts)] #pat: Option<Unknown>);
-            let read = quote!(let #pat: Option<#o> = napi_support::options(&env, #call, #pat)?;);
+            let (pos, sig) = (
+                proc_macro2::Literal::usize_unsuffixed(at.0),
+                proc_macro2::Literal::usize_unsuffixed(at.1),
+            );
+            let read = quote! {
+                let #pat: Option<#o> =
+                    napi_support::options(&env, #call, (#name, #pos, #sig), #pat)?;
+            };
             if crate::option::has_dyn_borrows(files, last) {
                 // The owners cross beside the upstream value, which borrows
                 // them again on the worker thread.
@@ -334,14 +344,21 @@ impl Classes<'_> {
         // What the call leases: what the doc names, and the locals holding
         // them, which `spawn` keeps a hold on.
         let (mut lent, mut held) = (Vec::new(), Vec::new());
-        for input in sig.inputs.iter().skip(usize::from(recv != Recv::None)) {
+        let inputs: Vec<_> = sig
+            .inputs
+            .iter()
+            .skip(usize::from(recv != Recv::None))
+            .collect();
+        // JS positions from 1: the signal comes after the last argument.
+        let last = inputs.len() + 1;
+        for (i, input) in inputs.into_iter().enumerate() {
             let FnArg::Typed(t) = input else { continue };
             let syn::Pat::Ident(p) = &*t.pat else {
                 fail("an argument is a pattern")
             };
             let pat = &p.ident;
             let (param, p, f, leased) = self
-                .twin_arg(ctx, this, pat, &t.ty, &bounds, &js_call)
+                .twin_arg(ctx, this, pat, &t.ty, &bounds, &js_call, (i + 1, last))
                 .unwrap_or_else(|why| fail(&why));
             if leased {
                 lent.push(format!("`{}`", lower_camel(&pat.to_string())));
@@ -517,7 +534,7 @@ mod tests {
         let lease = |ty: &str| {
             let ty: Type = syn::parse_str(ty).unwrap();
             classes
-                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync", (2, 3))
                 .map(|(_, _, _, leased)| leased)
                 .map_err(|_| ())
         };
@@ -589,12 +606,14 @@ mod tests {
         let cross = |ty: &str| {
             let ty: Type = syn::parse_str(ty).unwrap();
             let (param, pre, fwd, _) = classes
-                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync", (2, 3))
                 .unwrap();
             (param.to_string(), pre.unwrap().to_string(), fwd.to_string())
         };
-        let read =
-            quote!(let opt: Option<Options> = napi_support::options(&env, "toy.fAsync", opt)?;);
+        // The slot named and placed for the message: `opt`, argument 2 of 3.
+        let read = quote! {
+            let opt: Option<Options> = napi_support::options(&env, "toy.fAsync", ("opt", 2, 3), opt)?;
+        };
         assert_eq!(
             cross("&Options"),
             (
@@ -608,8 +627,10 @@ mod tests {
                 quote!(&__opt).to_string(),
             )
         );
-        let read =
-            quote!(let opt: Option<Lookup> = napi_support::options(&env, "toy.fAsync", opt)?;);
+        // The slot named and placed for the message: `opt`, argument 2 of 3.
+        let read = quote! {
+            let opt: Option<Lookup> = napi_support::options(&env, "toy.fAsync", ("opt", 2, 3), opt)?;
+        };
         let (_, pre, fwd) = cross("&Lookup");
         assert_eq!(
             (pre, fwd),
@@ -626,7 +647,7 @@ mod tests {
         let why = |ty: &str| {
             let ty: Type = syn::parse_str(ty).unwrap();
             classes
-                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync")
+                .twin_arg(0, None, &pat, &ty, &BTreeMap::new(), "toy.fAsync", (2, 3))
                 .err()
                 .unwrap()
         };

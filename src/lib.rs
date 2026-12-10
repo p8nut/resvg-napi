@@ -5632,6 +5632,36 @@ impl UsvgOptions<'_> {
         Ok(o)
     }
 }
+impl napi_support::Keys for UsvgOptions<'_> {
+    const NAME: &'static str = "usvg.Options";
+    const KEYS: &'static [&'static str] = &[
+        "resourcesDir",
+        "dpi",
+        "fontFamily",
+        "fontSize",
+        "languages",
+        "shapeRendering",
+        "textRendering",
+        "imageRendering",
+        "defaultSize",
+        "styleSheet",
+        "maxDepth",
+    ];
+    const FORMER: &'static [(&'static str, &'static str)] = &[
+        (
+            "fontdb",
+            "moved to the 3rd argument, usvg.Resolvers: `{ font: new usvg.FontdbResolver(db) }`",
+        ),
+        (
+            "fontResolver",
+            "moved to the 3rd argument, usvg.Resolvers, as `font`",
+        ),
+        (
+            "imageHrefResolver",
+            "moved to the 3rd argument, usvg.Resolvers, as `imageHref`",
+        ),
+    ];
+}
 impl UsvgResolvers<'_> {
     #[doc = " The upstream value: `Default`, with what JS provided on top, but for"]
     #[doc = " the trait objects it borrows, which come apart, owned: `Send` when"]
@@ -5669,6 +5699,11 @@ impl UsvgResolversOwners {
         o
     }
 }
+impl napi_support::Keys for UsvgResolvers<'_> {
+    const NAME: &'static str = "usvg.Resolvers";
+    const KEYS: &'static [&'static str] = &["imageHref", "font"];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
+}
 impl UsvgWriteOptions {
     #[doc = " The upstream value: `Default`, with what JS provided on top."]
     fn to_upstream(&self) -> Result<usvg::WriteOptions, String> {
@@ -5700,6 +5735,19 @@ impl UsvgWriteOptions {
         }
         Ok(o)
     }
+}
+impl napi_support::Keys for UsvgWriteOptions {
+    const NAME: &'static str = "usvg.WriteOptions";
+    const KEYS: &'static [&'static str] = &[
+        "idPrefix",
+        "preserveText",
+        "coordinatesPrecision",
+        "transformsPrecision",
+        "useSingleQuote",
+        "indent",
+        "attributesIndent",
+    ];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
 }
 impl UsvgTextPath {
     #[allow(dead_code)]
@@ -6116,10 +6164,16 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn from_data(
         data: Uint8Array,
-        opt: Option<UsvgOptions>,
-        resolvers: Option<UsvgResolvers>,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<
+            napi_support::Strict<UsvgOptions>,
+        >,
+        #[napi(ts_arg_type = "usvg.Resolvers | undefined | null")] resolvers: Option<
+            napi_support::Strict<UsvgResolvers>,
+        >,
     ) -> Result<Self, String> {
+        let opt = opt.map(napi_support::Strict::into_inner);
         let __opt = opt.unwrap_or_default().to_upstream()?;
+        let resolvers = resolvers.map(napi_support::Strict::into_inner);
         let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         let __resolvers = __resolvers_w.attach(__resolvers_o);
         let __v = napi_support::contained("Tree::from_data", || {
@@ -6154,10 +6208,15 @@ impl UsvgTree {
         >,
     ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
         let __data = data.to_vec();
-        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromDataAsync", opt)?;
+        let opt: Option<UsvgOptions> =
+            napi_support::options(&env, "usvg.Tree.fromDataAsync", ("opt", 2, 4), opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
-        let resolvers: Option<UsvgResolvers> =
-            napi_support::options(&env, "usvg.Tree.fromDataAsync", resolvers)?;
+        let resolvers: Option<UsvgResolvers> = napi_support::options(
+            &env,
+            "usvg.Tree.fromDataAsync",
+            ("resolvers", 3, 4),
+            resolvers,
+        )?;
         let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         napi_support::spawn(
             env,
@@ -6190,10 +6249,16 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn from_data_nested(
         data: Uint8Array,
-        opt: Option<UsvgOptions>,
-        resolvers: Option<UsvgResolvers>,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<
+            napi_support::Strict<UsvgOptions>,
+        >,
+        #[napi(ts_arg_type = "usvg.Resolvers | undefined | null")] resolvers: Option<
+            napi_support::Strict<UsvgResolvers>,
+        >,
     ) -> Result<Self, String> {
+        let opt = opt.map(napi_support::Strict::into_inner);
         let __opt = opt.unwrap_or_default().to_upstream()?;
+        let resolvers = resolvers.map(napi_support::Strict::into_inner);
         let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         let __resolvers = __resolvers_w.attach(__resolvers_o);
         let __v = napi_support::contained("Tree::from_data_nested", || {
@@ -6218,10 +6283,16 @@ impl UsvgTree {
     #[allow(clippy::redundant_closure)]
     pub fn from_str(
         text: String,
-        opt: Option<UsvgOptions>,
-        resolvers: Option<UsvgResolvers>,
+        #[napi(ts_arg_type = "usvg.Options | undefined | null")] opt: Option<
+            napi_support::Strict<UsvgOptions>,
+        >,
+        #[napi(ts_arg_type = "usvg.Resolvers | undefined | null")] resolvers: Option<
+            napi_support::Strict<UsvgResolvers>,
+        >,
     ) -> Result<Self, String> {
+        let opt = opt.map(napi_support::Strict::into_inner);
         let __opt = opt.unwrap_or_default().to_upstream()?;
+        let resolvers = resolvers.map(napi_support::Strict::into_inner);
         let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         let __resolvers = __resolvers_w.attach(__resolvers_o);
         let __v = napi_support::contained("Tree::from_str", || {
@@ -6255,10 +6326,15 @@ impl UsvgTree {
             napi_support::Signal,
         >,
     ) -> Result<PromiseRaw<'static, UsvgTree>, String> {
-        let opt: Option<UsvgOptions> = napi_support::options(&env, "usvg.Tree.fromStrAsync", opt)?;
+        let opt: Option<UsvgOptions> =
+            napi_support::options(&env, "usvg.Tree.fromStrAsync", ("opt", 2, 4), opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
-        let resolvers: Option<UsvgResolvers> =
-            napi_support::options(&env, "usvg.Tree.fromStrAsync", resolvers)?;
+        let resolvers: Option<UsvgResolvers> = napi_support::options(
+            &env,
+            "usvg.Tree.fromStrAsync",
+            ("resolvers", 3, 4),
+            resolvers,
+        )?;
         let (__resolvers_o, __resolvers_w) = resolvers.unwrap_or_default().parts()?;
         napi_support::spawn(
             env,
@@ -6438,7 +6514,13 @@ impl UsvgTree {
     #[doc = " Writes `usvg::Tree` back to SVG."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn to_string(&self, opt: Option<UsvgWriteOptions>) -> Result<String, String> {
+    pub fn to_string(
+        &self,
+        #[napi(ts_arg_type = "usvg.WriteOptions | undefined | null")] opt: Option<
+            napi_support::Strict<UsvgWriteOptions>,
+        >,
+    ) -> Result<String, String> {
+        let opt = opt.map(napi_support::Strict::into_inner);
         let __opt = opt.unwrap_or_default().to_upstream()?;
         let __self = self.__ref()?.get();
         let __v = napi_support::contained("Tree::to_string", || __self.to_string(&__opt))
@@ -6459,7 +6541,7 @@ impl UsvgTree {
         >,
     ) -> Result<PromiseRaw<'static, String>, String> {
         let opt: Option<UsvgWriteOptions> =
-            napi_support::options(&env, "usvg.Tree.toStringAsync", opt)?;
+            napi_support::options(&env, "usvg.Tree.toStringAsync", ("opt", 1, 2), opt)?;
         let __opt = opt.unwrap_or_default().to_upstream()?;
         let __self = self.__ref()?.clone();
         napi_support::spawn(
@@ -10104,6 +10186,11 @@ impl FontdbQuery {
         Ok(o)
     }
 }
+impl napi_support::Keys for FontdbQuery {
+    const NAME: &'static str = "fontdb.Query";
+    const KEYS: &'static [&'static str] = &["families", "weight", "stretch", "style"];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
+}
 impl FontdbSource {
     #[doc = " The upstream value, borrowing this one's strings."]
     fn to_upstream(&self) -> Result<usvg::fontdb::Source, String> {
@@ -10454,7 +10541,13 @@ impl FontdbDatabase {
     #[doc = " Performs a CSS-like query and returns the best matched font face."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn query(&self, query: Option<FontdbQuery>) -> Result<Option<FontdbID>, String> {
+    pub fn query(
+        &self,
+        #[napi(ts_arg_type = "fontdb.Query | undefined | null")] query: Option<
+            napi_support::Strict<FontdbQuery>,
+        >,
+    ) -> Result<Option<FontdbID>, String> {
+        let query = query.map(napi_support::Strict::into_inner);
         let __query_o = query.unwrap_or_default();
         let __query_l = __query_o.lists()?;
         let __query = __query_o.to_upstream(&__query_l)?;

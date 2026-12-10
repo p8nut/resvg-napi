@@ -285,22 +285,29 @@ const transform = tiny_skia.Transform.identity();
 }
 
 // 8. An AbortSignal where the options object goes (one place early) is a
-//    TypeError, not an empty options object and no signal.
+//    TypeError, not an empty options object and no signal. The message names
+//    the slot it landed in and where the signal goes.
 {
   const ac = new AbortController();
   const early = (e) => e instanceof TypeError && e.code === 'InvalidArg'
-    && e.message === 'usvg.Tree.fromStrAsync: the signal goes last; pass the options object (or undefined) first';
+    && e.message === 'usvg.Tree.fromStrAsync: argument 2, `opt`, is an AbortSignal; the signal '
+      + 'is the last argument, 4: pass a usvg.Options (or undefined) as `opt` before it';
   assert.throws(() => usvg.Tree.fromStrAsync(SVG, ac.signal), early);
-  assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), ac.signal), /fromDataAsync: the signal goes last/);
-  // One place early still: where the resolvers go (0.15 callers passed the
-  // signal third).
+  assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), ac.signal),
+    /fromDataAsync: argument 2, `opt`, is an AbortSignal; the signal is the last argument, 4/);
+  // One place early still: where the resolvers go, the 0.15 call shape
+  // `fromStrAsync(svg, opts, signal)`. The options were passed: the message
+  // points at the resolvers.
   assert.throws(() => usvg.Tree.fromStrAsync(SVG, {}, ac.signal),
-    (e) => e instanceof TypeError && /fromStrAsync: the signal goes last/.test(e.message));
+    (e) => e instanceof TypeError && e.message === 'usvg.Tree.fromStrAsync: argument 3, '
+      + '`resolvers`, is an AbortSignal; the signal is the last argument, 4: pass a '
+      + 'usvg.Resolvers (or undefined) as `resolvers` before it');
   assert.throws(() => usvg.Tree.fromDataAsync(Buffer.from(SVG), undefined, ac.signal),
-    (e) => e instanceof TypeError && /fromDataAsync: the signal goes last/.test(e.message));
+    (e) => e instanceof TypeError && /fromDataAsync: argument 3, `resolvers`/.test(e.message));
   const tree = await usvg.Tree.fromStrAsync(SVG, undefined, undefined, ac.signal);
   const fonts = await usvg.Tree.fromStrAsync(SVG, options, { font: new guard.FontResolver(db) }, ac.signal);
   assert.equal(fonts.toString(), usvg.Tree.fromStr(SVG, options, resolvers).toString());
-  assert.throws(() => tree.toStringAsync(ac.signal), /toStringAsync: the signal goes last/);
+  assert.throws(() => tree.toStringAsync(ac.signal),
+    /toStringAsync: argument 1, `opt`, is an AbortSignal; the signal is the last argument, 2/);
   assert.equal(typeof (await tree.toStringAsync({}, ac.signal)), 'string');
 }

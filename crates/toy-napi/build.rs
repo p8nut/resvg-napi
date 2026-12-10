@@ -64,6 +64,9 @@ const GEN: Config = Config {
     // `Default`, so it is reported and left out (it is a class with a
     // constructor instead).
     option_objects: &["Counter"],
+    // `toy.Lookup` refuses any key it does not read; `minLength`, the name
+    // its `minLen` had before, says so.
+    former_keys: &[("Lookup", "minLength", "renamed `minLen`")],
     // `ReportOptions::base`, an `Arc<Tally>`, is supplied by a `toy.Tally`
     // (its `Arc` shared), and `ReportOptions::from`, a `Key`, by a `toy.Key`
     // (copied), each derived from its class: the first entry only documents
@@ -560,6 +563,7 @@ fn every_field_set() {
         ("index_bounded", GEN.index_bounded.is_empty()),
         ("non_empty", GEN.non_empty.is_empty()),
         ("option_objects", GEN.option_objects.is_empty()),
+        ("former_keys", GEN.former_keys.is_empty()),
         // A listed class, not only a doc on a derived one.
         (
             "providers",

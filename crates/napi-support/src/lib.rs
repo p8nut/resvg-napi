@@ -9,6 +9,8 @@
 //! - [`fs`]: reads of caller-named files, capped.
 //! - [`Signal`]: an `AbortSignal` argument, checked before napi converts it;
 //!   [`options`]: an options object that must not be one.
+//! - [`Keys`] and [`Strict`]: an options object with a key it does not
+//!   have throws, instead of napi ignoring the key.
 //! - [`inspect`]: what `console.log` prints for a class instance.
 //! - [`Projection`]: a value borrowed out of an `Arc`-held owner, kept alive
 //!   with it.
@@ -624,20 +626,118 @@ impl FromNapiValue for Signal {
     }
 }
 
+/// The keys of an options object (a `#[napi(object)]` struct whose fields
+/// are all optional), as JS spells them: [`Strict`] and [`options`] refuse
+/// any other. napi reads the keys it knows and ignores the rest, so a
+/// misspelt key, or one an older version had, would leave its field unset
+/// without a word.
+pub trait Keys {
+    /// The type as JS names it (`ns.Options`), for the message.
+    const NAME: &'static str;
+    /// Every key the object reads.
+    const KEYS: &'static [&'static str];
+    /// Keys it no longer has, each with where its value goes now: the
+    /// message's advice.
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
+}
+
+/// The message for the key `key` that `T` does not have.
+fn unknown_key<T: Keys>(key: &str) -> String {
+    match T::FORMER.iter().find(|(k, _)| *k == key) {
+        Some((_, advice)) => format!("{} has no key `{key}`: {advice}", T::NAME),
+        None => format!(
+            "{} has no key `{key}`; its keys: {}",
+            T::NAME,
+            T::KEYS.join(", ")
+        ),
+    }
+}
+
+/// The first key of the object `value` that `T` does not read, if any:
+/// enumerable and string-keyed, inherited ones too, as napi reads them. A
+/// key whose value is `undefined` is let through: it sets nothing, and
+/// spreading a partial object makes them. Not an object: `None`, napi's
+/// own conversion says what is wrong.
+///
+/// # Safety
+///
+/// `env` is a live env and `value` a value of it.
+unsafe fn stray_key<T: Keys>(
+    env: napi::sys::napi_env,
+    value: napi::sys::napi_value,
+) -> Result<Option<String>> {
+    let unknown = unsafe { Unknown::from_napi_value(env, value) }?;
+    if unknown.get_type()? != ValueType::Object {
+        return Ok(None);
+    }
+    let object = Object::from_raw(env, value);
+    let names = object.get_property_names()?;
+    for i in 0..names.get_array_length()? {
+        let key: String = names.get_element(i)?;
+        if T::KEYS.contains(&key.as_str()) {
+            continue;
+        }
+        if object.get_named_property::<Unknown>(&key)?.get_type()? != ValueType::Undefined {
+            return Ok(Some(key));
+        }
+    }
+    Ok(None)
+}
+
+/// Throws a `TypeError` with `message` (`code` `InvalidArg`), and returns
+/// the error napi then leaves be: the exception is pending already.
+fn type_error(env: napi::sys::napi_env, message: String) -> Error {
+    if let Err(e) = Env::from_raw(env).throw_type_error(&message, Some("InvalidArg")) {
+        return e;
+    }
+    Error::new(Status::PendingException, message)
+}
+
+/// An options object `T` taken strictly: a key `T` does not read throws a
+/// `TypeError` naming it (``ns.Options has no key `x` ``), with the advice
+/// [`Keys::FORMER`] gives for a key `T` used to have. Take
+/// `Option<Strict<T>>` with `T`'s `ts_arg_type`, then
+/// [`Strict::into_inner`].
+pub struct Strict<T>(T);
+
+impl<T> Strict<T> {
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl<T: FromNapiValue + Keys> FromNapiValue for Strict<T> {
+    unsafe fn from_napi_value(
+        env: napi::sys::napi_env,
+        value: napi::sys::napi_value,
+    ) -> Result<Self> {
+        if let Some(key) = unsafe { stray_key::<T>(env, value) }? {
+            return Err(type_error(env, unknown_key::<T>(&key)));
+        }
+        Ok(Strict(unsafe { T::from_napi_value(env, value) }?))
+    }
+}
+
 /// The options-object argument of an async call `call` (its JS name, for
 /// the message), taken as any value and converted here: `None` for
-/// `undefined` or `null`, a `TypeError` for an `AbortSignal`, else what napi
-/// makes of it. Every field of an options object is optional, so napi would
-/// read a signal passed one place early (`f(x, signal)` for `f(x, options,
-/// signal)`) as an empty object, and the call would run unsignalled.
-pub fn options<T: FromNapiValue>(
+/// `undefined` or `null`, a `TypeError` for an `AbortSignal` or for a key
+/// `T` does not read (as [`Strict`]), else what napi makes of it. Every
+/// field of an options object is optional, so napi would read a signal
+/// passed early (`f(x, signal)` for `f(x, options, signal)`) as an empty
+/// object, and the call would run unsignalled.
+///
+/// `slot` is the argument: its JS name, its position from 1, and the
+/// signal's position, the last.
+pub fn options<T: FromNapiValue + Keys>(
     env: &Env,
     call: &str,
+    slot: (&str, usize, usize),
     value: Option<Unknown>,
 ) -> std::result::Result<Option<T>, Thrown> {
     let Some(value) = value else {
         return Ok(None);
     };
+    let (param, at, last) = slot;
     // A runtime without a global `AbortSignal` (or one that replaced it with
     // a non-function) has no signal to misplace: skip the check rather than
     // fail every call, since `instanceof` throws on a non-callable.
@@ -647,16 +747,18 @@ pub fn options<T: FromNapiValue>(
         .map_err(coded)?;
     let is_signal = ctor.get_type().map_err(coded)? == ValueType::Function
         && value.instanceof(ctor).map_err(coded)?;
+    // Thrown here: napi sees the pending exception and leaves it be.
+    let thrown = |message: String| Err(coded(type_error(env.raw(), message)));
     if is_signal {
-        let message =
-            format!("{call}: the signal goes last; pass the options object (or undefined) first");
-        env.throw_type_error(&message, Some("InvalidArg"))
-            .map_err(coded)?;
-        // Thrown already: napi sees the pending exception and leaves it be.
-        return Err(Error::new(
-            Status::PendingException.as_ref().to_string(),
-            message,
+        return thrown(format!(
+            "{call}: argument {at}, `{param}`, is an AbortSignal; the signal is the last \
+             argument, {last}: pass a {} (or undefined) as `{param}` before it",
+            T::NAME
         ));
+    }
+    // A value of `env`, alive for the call.
+    if let Some(key) = unsafe { stray_key::<T>(env.raw(), value.raw()) }.map_err(coded)? {
+        return thrown(format!("{call}: {}", unknown_key::<T>(&key)));
     }
     T::from_unknown(value).map(Some).map_err(coded)
 }

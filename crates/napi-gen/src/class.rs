@@ -986,7 +986,23 @@ impl<'a> Classes<'a> {
                     let #tmp = #pat.unwrap_or_default().to_upstream()?;
                 }
             };
-            return Some((quote!(#pat: Option<#o>), Some(pre), quote!(&#tmp)));
+            // Taken strictly (`napi_support::Strict`): a key it does not
+            // read throws instead of setting nothing.
+            let ts = format!(
+                "{}.{last} | undefined | null",
+                self.config
+                    .namespace_of(self.sources[s].root)
+                    .unwrap_or_default()
+            );
+            let pre = quote! {
+                let #pat = #pat.map(napi_support::Strict::into_inner);
+                #pre
+            };
+            return Some((
+                quote!(#[napi(ts_arg_type = #ts)] #pat: Option<napi_support::Strict<#o>>),
+                Some(pre),
+                quote!(&#tmp),
+            ));
         }
         // An input enum (`emit::is_input`), converted for the call from
         // the `{ type, value }` JS passed: lent where upstream borrows it,
@@ -2391,6 +2407,53 @@ mod tests {
         );
         assert_eq!(arg("Arc<Dot>"), None);
         assert_eq!(arg("&Arc<Scene>"), None);
+    }
+
+    /// An option object argument is taken strictly: `napi_support::Strict`
+    /// refuses a key it does not read, and the call gets what it wraps.
+    /// TypeScript still sees the option object.
+    #[test]
+    fn an_option_object_argument_is_taken_strictly() {
+        let files = file("#[derive(Default)] pub struct Options { pub n: u32 }");
+        let modules = BTreeMap::new();
+        let classes = Classes::new(
+            vec![Source {
+                root: "toy",
+                files: &files,
+                modules: &modules,
+            }],
+            Config {
+                crates: &[crate::Crate {
+                    pkgs: &["toy"],
+                    root: "toy",
+                    ns: "toy",
+                    ..crate::Crate::EMPTY
+                }],
+                option_objects: &["Options"],
+                ..Config::EMPTY
+            },
+        );
+        let vocab = Vocab::default();
+        let pat = format_ident!("opt");
+        let ty: Type = syn::parse_str("&Options").unwrap();
+        let (param, pre, fwd) = classes
+            .arg(0, None, &pat, &ty, &BTreeMap::new(), &vocab)
+            .expect("an option object argument");
+        assert_eq!(
+            (param.to_string(), pre.map(|t| t.to_string()), fwd.to_string()),
+            (
+                quote!(#[napi(ts_arg_type = "toy.Options | undefined | null")] opt: Option<napi_support::Strict<Options>>)
+                    .to_string(),
+                Some(
+                    quote! {
+                        let opt = opt.map(napi_support::Strict::into_inner);
+                        let __opt = opt.unwrap_or_default().to_upstream()?;
+                    }
+                    .to_string()
+                ),
+                quote!(&__opt).to_string(),
+            )
+        );
     }
 
     /// The traits a type implements, by last segment: what makes a shared

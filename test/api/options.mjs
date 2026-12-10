@@ -158,3 +158,39 @@ test('maxDepth bounds the nesting a parse accepts; an empty group has no box', (
   assert.equal(empty.root().absBoundingBox(), null);
   assert.equal(empty.root().absLayerBoundingBox(), null);
 });
+
+// napi reads the keys it knows and ignores the rest: 0.15 code passing the
+// font database in the options (`{ fontdb: db }`) would parse with no font
+// and draw no text, without a word. Every option object refuses a key it
+// does not read; the keys 0.15's `usvg.Options` had say where they went
+// (`Config::former_keys`, build/config.rs).
+test('an option object refuses a key it does not read', async () => {
+  const db = new fontdb.Database();
+  db.loadFontData(FONT);
+  const refused = (message) => (e) => {
+    assert.ok(e instanceof TypeError, String(e));
+    assert.equal(e.code, 'InvalidArg');
+    assert.equal(e.message, message);
+    return true;
+  };
+  const moved = 'usvg.Options has no key `fontdb`: moved to the 3rd argument, usvg.Resolvers: '
+    + '`{ font: new usvg.FontdbResolver(db) }`';
+  assert.throws(() => usvg.Tree.fromStr(TEXT, { fontdb: db }), refused(moved));
+  assert.throws(() => usvg.Tree.fromData(Buffer.from(TEXT), { fontdb: db }), refused(moved));
+  assert.throws(() => usvg.Tree.fromStrAsync(TEXT, { fontdb: db }),
+    refused(`usvg.Tree.fromStrAsync: ${moved}`));
+  assert.throws(() => usvg.Tree.fromStr(TEXT, { fontResolver: new guard.FontResolver(db) }),
+    /usvg\.Options has no key `fontResolver`: moved to the 3rd argument, usvg\.Resolvers, as `font`/);
+  assert.throws(() => usvg.Tree.fromStr(TEXT, { imageHrefResolver: new guard.ImageHrefResolver({}) }),
+    /no key `imageHrefResolver`: moved to the 3rd argument, usvg\.Resolvers, as `imageHref`/);
+  // Any other: the keys it has.
+  assert.throws(() => usvg.Tree.fromStr(TEXT, {}, { fonts: new usvg.FontdbResolver(db) }),
+    refused('usvg.Resolvers has no key `fonts`; its keys: imageHref, font'));
+  const tree = usvg.Tree.fromStr(TEXT);
+  assert.throws(() => tree.toString({ indnet: 2 }), /usvg\.WriteOptions has no key `indnet`/);
+  assert.throws(() => db.query({ family: [] }), /fontdb\.Query has no key `family`/);
+  // A key set to undefined sets nothing, and is let through.
+  const fonts = { font: new usvg.FontdbResolver(db) };
+  assert.ok(draws(usvg.Tree.fromStr(TEXT, { dpi: 96, fontdb: undefined }, fonts)));
+  assert.ok(draws(await usvg.Tree.fromStrAsync(TEXT, { fontdb: undefined }, fonts)));
+});

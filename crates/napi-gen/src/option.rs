@@ -146,6 +146,8 @@ pub fn option_object(
     let struct_doc = docs(&st.attrs);
 
     let mut decls = Vec::new();
+    // What JS spells each field: the only keys `napi_support::Keys` lets through.
+    let mut keys: Vec<String> = Vec::new();
     let mut assigns = Vec::new();
     let mut skipped = Vec::new();
     let mut bounded = Vec::new();
@@ -232,6 +234,7 @@ pub fn option_object(
             let tr = dyn_tr.as_deref().map(|t| upstream_path(t, modules, root));
             let (jsty, value) = provided(&arms, tr.as_ref());
             decls.push(quote! { #(#doc)* #(#extra)* pub #ident: Option<#jsty>, });
+            keys.push(lower_camel(&name));
             match (&tr, &arms[..]) {
                 (Some(tr), _) => {
                     owners.push(quote! { #ident: Option<std::sync::Arc<dyn #tr>>, });
@@ -257,6 +260,7 @@ pub fn option_object(
             let convert = format_ident!("{}", c.convert);
             let (ts, label) = (c.ts, lower_camel(&name));
             decls.push(quote! { #(#doc)* #[napi(ts_type = #ts)] pub #ident: Option<#js>, });
+            keys.push(lower_camel(&name));
             assigns.push(
                 quote! { if let Some(v) = &self.#ident { o.#ident = #convert(v, #label)?; } },
             );
@@ -268,6 +272,7 @@ pub fn option_object(
             let up = upstream_path(&e.ident.to_string(), modules, root);
             let k = syn::Index::from(list_tys.len());
             decls.push(quote! { #(#doc)* pub #ident: Option<Vec<#input>>, });
+            keys.push(lower_camel(&name));
             list_tys.push(quote!(Option<Vec<#up<#(#lt),*>>>));
             list_inits.push(quote! {
                 self.#ident
@@ -281,6 +286,7 @@ pub fn option_object(
         match map_field(f, vocab, bounds, &mut bounded) {
             Some(m) => {
                 decls.push(m.decl);
+                keys.push(lower_camel(&name));
                 assigns.push(m.assign);
             }
             None => skipped.push(Skip::new(&name, Some(&f.ty), Reason::Unprovided)),
@@ -351,6 +357,31 @@ pub fn option_object(
             }
         }
     };
+    // The keys JS may pass (`napi_support::Strict`): napi ignores any other,
+    // so a misspelt key, or one a field had before upstream moved it, would
+    // set nothing in silence. `Config::former_keys` says where the moved
+    // ones went.
+    let js_name = match vocab
+        .config
+        .namespace_of(&root.to_string().replace(' ', ""))
+    {
+        Some(ns) => format!("{ns}.{ty}"),
+        None => ty.to_string(),
+    };
+    let former: Vec<TokenStream> = vocab
+        .config
+        .former_keys
+        .iter()
+        .filter(|(t, _, _)| *t == ty)
+        .map(|(_, key, advice)| {
+            assert!(
+                !keys.iter().any(|k| k == key),
+                "Config::former_keys: {ty}.{key} is still a key of the option object"
+            );
+            crate::used::mark("Config::former_keys", &format!("{ty}.{key}"));
+            quote!((#key, #advice))
+        })
+        .collect();
     let code = quote! {
         #(#struct_doc)*
         #[doc = ""]
@@ -362,6 +393,12 @@ pub fn option_object(
         }
 
         #to_upstream
+
+        impl napi_support::Keys for #name #anon {
+            const NAME: &'static str = #js_name;
+            const KEYS: &'static [&'static str] = &[#(#keys),*];
+            const FORMER: &'static [(&'static str, &'static str)] = &[#(#former),*];
+        }
     };
     Some(OptionObject {
         code,
@@ -815,5 +852,60 @@ mod tests {
     )]
     fn lists_and_a_trait_object_in_one_struct_fail() {
         emit("Both", &vocab(Config::EMPTY));
+    }
+    /// Every option object lists its keys as JS spells them, for
+    /// `napi_support::Strict` to refuse any other; `Config::former_keys`
+    /// adds the advice for the ones it used to have. Its JS name is the
+    /// namespace's.
+    #[test]
+    fn an_option_object_lists_its_keys_and_former_ones() {
+        let config = Config {
+            crates: &[crate::Crate {
+                pkgs: &["toy"],
+                root: "toy",
+                ns: "toy",
+                ..crate::Crate::EMPTY
+            }],
+            former_keys: &[("Lookup", "minLength", "renamed `minLen`")],
+            ..Config::EMPTY
+        };
+        let code = emit("Lookup", &vocab(config));
+        let want = quote! {
+            impl napi_support::Keys for Lookup<'_> {
+                const NAME: &'static str = "toy.Lookup";
+                const KEYS: &'static [&'static str] = &["speller", "minLen"];
+                const FORMER: &'static [(&'static str, &'static str)] =
+                    &[("minLength", "renamed `minLen`")];
+            }
+        };
+        assert!(
+            code.contains(&flat(want.clone())),
+            "missing {want}\nin {code}"
+        );
+        // No namespace, no former key: the bare name, an empty list.
+        let code = emit("Plain", &vocab(Config::EMPTY));
+        let want = quote! {
+            impl napi_support::Keys for Plain {
+                const NAME: &'static str = "Plain";
+                const KEYS: &'static [&'static str] = &["n"];
+                const FORMER: &'static [(&'static str, &'static str)] = &[];
+            }
+        };
+        assert!(
+            code.contains(&flat(want.clone())),
+            "missing {want}\nin {code}"
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Config::former_keys: Lookup.minLen is still a key of the option object"
+    )]
+    fn a_former_key_the_object_still_has_fails() {
+        let config = Config {
+            former_keys: &[("Lookup", "minLen", "gone")],
+            ..Config::EMPTY
+        };
+        emit("Lookup", &vocab(config));
     }
 }

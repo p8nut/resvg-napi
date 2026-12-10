@@ -784,6 +784,11 @@ impl ToyFilter {
         Ok(o)
     }
 }
+impl napi_support::Keys for ToyFilter {
+    const NAME: &'static str = "toy.Filter";
+    const KEYS: &'static [&'static str] = &["tags", "minLen"];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
+}
 impl ToyLookup<'_> {
     #[doc = " The upstream value: `Default`, with what JS provided on top, but for"]
     #[doc = " the trait objects it borrows, which come apart, owned: `Send` when"]
@@ -825,6 +830,11 @@ impl ToyLookupOwners {
         o
     }
 }
+impl napi_support::Keys for ToyLookup<'_> {
+    const NAME: &'static str = "toy.Lookup";
+    const KEYS: &'static [&'static str] = &["speller", "minLen"];
+    const FORMER: &'static [(&'static str, &'static str)] = &[("minLength", "renamed `minLen`")];
+}
 impl ToyOptions {
     #[doc = " The upstream value: `Default`, with what JS provided on top."]
     fn to_upstream(&self) -> Result<toy::Options, String> {
@@ -843,6 +853,11 @@ impl ToyOptions {
         }
         Ok(o)
     }
+}
+impl napi_support::Keys for ToyOptions {
+    const NAME: &'static str = "toy.Options";
+    const KEYS: &'static [&'static str] = &["label", "step", "direction", "limit"];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
 }
 impl ToyReportOptions<'_> {
     #[doc = " The upstream value: `Default`, with what JS provided on top."]
@@ -875,6 +890,19 @@ impl ToyReportOptions<'_> {
         }
         Ok(o)
     }
+}
+impl napi_support::Keys for ToyReportOptions<'_> {
+    const NAME: &'static str = "toy.ReportOptions";
+    const KEYS: &'static [&'static str] = &[
+        "title",
+        "styleIndex",
+        "base",
+        "width",
+        "from",
+        "ratio",
+        "finish",
+    ];
+    const FORMER: &'static [(&'static str, &'static str)] = &[];
 }
 impl ToyOrigin {
     #[doc = " The upstream value, borrowing this one's strings."]
@@ -1086,7 +1114,12 @@ impl ToyCounter {
 impl ToyCounter {
     #[napi(constructor)]
     #[allow(clippy::redundant_closure)]
-    pub fn new(options: Option<ToyOptions>) -> Result<Self, String> {
+    pub fn new(
+        #[napi(ts_arg_type = "toy.Options | undefined | null")] options: Option<
+            napi_support::Strict<ToyOptions>,
+        >,
+    ) -> Result<Self, String> {
+        let options = options.map(napi_support::Strict::into_inner);
         let __options = options.unwrap_or_default().to_upstream()?;
         let __v = napi_support::contained("Counter::new", || <toy::Counter>::new(&__options))
             .map_err(napi_support::coded)?;
@@ -1328,7 +1361,13 @@ impl ToyTally {
     #[doc = " a query is."]
     #[napi]
     #[allow(clippy::redundant_closure)]
-    pub fn find(&self, filter: Option<ToyFilter>) -> Result<Option<ToyKey>, String> {
+    pub fn find(
+        &self,
+        #[napi(ts_arg_type = "toy.Filter | undefined | null")] filter: Option<
+            napi_support::Strict<ToyFilter>,
+        >,
+    ) -> Result<Option<ToyKey>, String> {
+        let filter = filter.map(napi_support::Strict::into_inner);
         let __filter_o = filter.unwrap_or_default();
         let __filter_l = __filter_o.lists()?;
         let __filter = __filter_o.to_upstream(&__filter_l)?;
@@ -2697,8 +2736,14 @@ impl ToyDot {
 #[doc = " One line about `tally`: `title[style]: base names,tally names`."]
 #[napi(js_name = "report", namespace = "toy")]
 #[allow(clippy::redundant_closure)]
-pub fn toy_report(tally: &ToyTally, options: Option<ToyReportOptions>) -> Result<String, String> {
+pub fn toy_report(
+    tally: &ToyTally,
+    #[napi(ts_arg_type = "toy.ReportOptions | undefined | null")] options: Option<
+        napi_support::Strict<ToyReportOptions>,
+    >,
+) -> Result<String, String> {
     let __tally = tally.__ref()?;
+    let options = options.map(napi_support::Strict::into_inner);
     let __options = options.unwrap_or_default().to_upstream()?;
     let __v = napi_support::contained("report", || toy::report(__tally, &__options))
         .map_err(napi_support::coded)?;
@@ -2860,7 +2905,13 @@ pub fn toy_boom_async(
 #[doc = " `text`, each word respelled by `lookup`'s speller."]
 #[napi(js_name = "respell", namespace = "toy")]
 #[allow(clippy::redundant_closure)]
-pub fn toy_respell(text: String, lookup: Option<ToyLookup>) -> Result<String, String> {
+pub fn toy_respell(
+    text: String,
+    #[napi(ts_arg_type = "toy.Lookup | undefined | null")] lookup: Option<
+        napi_support::Strict<ToyLookup>,
+    >,
+) -> Result<String, String> {
+    let lookup = lookup.map(napi_support::Strict::into_inner);
     let (__lookup_o, __lookup_w) = lookup.unwrap_or_default().parts()?;
     let __lookup = __lookup_w.attach(__lookup_o);
     let __v = napi_support::contained("respell", || toy::respell(&text, &__lookup))
@@ -2878,7 +2929,8 @@ pub fn toy_respell_async(
     env: Env,
     #[napi(ts_arg_type = "AbortSignal | undefined | null")] signal: Option<napi_support::Signal>,
 ) -> Result<PromiseRaw<'static, String>, String> {
-    let lookup: Option<ToyLookup> = napi_support::options(&env, "toy.respellAsync", lookup)?;
+    let lookup: Option<ToyLookup> =
+        napi_support::options(&env, "toy.respellAsync", ("lookup", 2, 3), lookup)?;
     let (__lookup_o, __lookup_w) = lookup.unwrap_or_default().parts()?;
     napi_support::spawn(
         env,

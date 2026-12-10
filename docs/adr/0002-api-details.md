@@ -7,7 +7,7 @@ These are the questions ADR 0001 left open once the generator was read. Each
 numbered item matches the decision log (Q21–Q35; Q36–Q39 are in
 [`docs/migration-0.10.md`](../migration-0.10.md)). Q40 and Q41, and the
 amendments marked "As built (0.51)", came with the port to resvg 0.51
-(0.16).
+(0.16); Q42 with the fixes before its release.
 
 ## Names (Q21)
 
@@ -284,13 +284,36 @@ parameter `R: Into<X>`. The value is converted before the call and moved into
   `db` afterwards copies the database first, and the resolver keeps the
   faces it was made with. Build the resolver after loading the fonts.
 
+## Option objects refuse unknown keys (Q42)
+
+napi reads the keys of a `#[napi(object)]` it knows and ignores the rest. A
+misspelt key sets nothing, and so does a key the object used to have: 0.15
+code passing `usvg.Tree.fromStr(svg, { fontdb: db })` parsed with no font
+and rendered no text, without an error. Every option object now throws a
+`TypeError` (`code` `InvalidArg`) for a key it does not read, sync and async:
+`usvg.Options has no key \`fontz\`; its keys: resourcesDir, dpi, ...`. A key
+an earlier version had says where it went instead, from
+`Config::former_keys` in build/config.rs: `fontdb`, `fontResolver` and
+`imageHrefResolver` "moved to the 3rd argument, usvg.Resolvers".
+
+- A key whose value is `undefined` passes: it sets nothing, and spreading a
+  partial object produces such keys.
+- Keys are the object's enumerable string keys, inherited ones too, as napi
+  reads them. The check is one property-name list per call, compared
+  against a static list.
+- The rule is generic (`napi_support::Strict`, `napi_support::Keys`); only
+  the former keys and their advice are resvg's.
+
 ## Other rules of the 0.51 port
 
 - **A signal in an options slot throws.** An async twin reads an option
   object argument as any value: an `AbortSignal` there (the signal passed one
   place early, as `fromStrAsync(svg, opts, signal)` was before `resolvers`
-  came) throws a `TypeError` ("the signal goes last") rather than reading as
-  an empty object, which would drop the signal without a word.
+  came) throws a `TypeError` rather than reading as an empty object, which
+  would drop the signal without a word. The message names the slot it
+  landed in and the signal's place (`argument 3, \`resolvers\`, is an
+  AbortSignal; the signal is the last argument, 4`): the 0.15 caller did
+  pass the options.
 - **Opaque value classes.** A listed `Copy` class with no field JS can read
   (`usvg.FontKey`) is still a class: JS receives it and passes it back
   (`tree.font(glyph.font)`). The `.d.ts` declares `private constructor()` in every

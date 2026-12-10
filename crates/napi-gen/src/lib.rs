@@ -110,6 +110,14 @@ pub struct Config {
     /// by `&` needs no entry. A struct listed without `Default` is reported
     /// and left out.
     pub option_objects: &'static [&'static str],
+    /// Keys an option object no longer has, which JS code written for an
+    /// earlier version may still pass: `(type, key, advice)`, the option
+    /// struct by name, the key as JS spelled it, and where its value goes
+    /// now. Every option object refuses a key it does not read with a
+    /// `TypeError` (`napi_support::Strict`); for one listed here the message
+    /// gives the advice instead of the keys it has. The build fails when an
+    /// entry's type is no option object, or still has the key.
+    pub former_keys: &'static [(&'static str, &'static str, &'static str)],
     /// Option fields of a type with no JS form, supplied by an instance of a
     /// class the template writes instead (a resolver). One of a listed class
     /// needs no entry: an `Arc<T>` field of a class held behind an `Arc` is
@@ -364,6 +372,7 @@ impl Config {
         index_bounded: &[],
         non_empty: &[],
         option_objects: &[],
+        former_keys: &[],
         providers: &[],
         converters: &[],
         tag4_types: &[],

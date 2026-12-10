@@ -1144,7 +1144,8 @@ test('a zero-input closure argument takes its value, an Arc argument its instanc
 });
 
 // Every field of an options object is optional, so a signal passed one place
-// early would read as an empty one: the twin refuses it instead.
+// early would read as an empty one: the twin refuses it instead, naming the
+// slot it landed in and where the signal goes.
 test('an async twin refuses an AbortSignal where its options object goes', () => {
   const ac = new AbortController();
   assert.throws(() => toy.toy.respellAsync('a', ac.signal), (e) => {
@@ -1152,10 +1153,47 @@ test('an async twin refuses an AbortSignal where its options object goes', () =>
     assert.equal(e.code, 'InvalidArg');
     assert.equal(
       e.message,
-      'toy.respellAsync: the signal goes last; pass the options object (or undefined) first',
+      'toy.respellAsync: argument 2, `lookup`, is an AbortSignal; the signal is the last ' +
+        'argument, 3: pass a toy.Lookup (or undefined) as `lookup` before it',
     );
     return true;
   });
-  // A plain object, or one that only looks like a signal, is an options object.
-  assert.doesNotThrow(() => toy.toy.respellAsync('a', { aborted: false }));
+  // An object that only looks like a signal is an options object, with a key
+  // it does not read.
+  assert.throws(() => toy.toy.respellAsync('a', { aborted: false }), {
+    name: 'TypeError',
+    message: /^toy\.respellAsync: toy\.Lookup has no key `aborted`/,
+  });
+});
+
+// napi reads the keys it knows and ignores the rest: an option object
+// refuses any other, sync and async, naming its keys, or for one it used to
+// have (`Config::former_keys`) where that went. A key set to `undefined`
+// sets nothing, and passes.
+test('an option object refuses a key it does not read', async () => {
+  const { respell, respellAsync, report, Counter, Tally } = toy.toy;
+  const unknown = (e, message) => {
+    assert.ok(e instanceof TypeError, String(e));
+    assert.equal(e.code, 'InvalidArg');
+    assert.equal(e.message, message);
+    return true;
+  };
+  assert.throws(
+    () => respell('a', { minLength: 2 }),
+    (e) => unknown(e, 'toy.Lookup has no key `minLength`: renamed `minLen`'),
+  );
+  assert.throws(
+    () => respellAsync('a', { minLength: 2 }),
+    (e) => unknown(e, 'toy.respellAsync: toy.Lookup has no key `minLength`: renamed `minLen`'),
+  );
+  assert.throws(
+    () => new Counter({ lable: 'x' }),
+    (e) => unknown(e, 'toy.Options has no key `lable`; its keys: label, step, direction, limit'),
+  );
+  assert.throws(() => report(new Tally(), { titel: 'x' }), /toy\.ReportOptions has no key `titel`/);
+  // Undefined sets nothing: let through, as a spread of a partial object
+  // makes them.
+  assert.equal(respell('a b', { minLength: undefined, minLen: 1 }), 'a b');
+  assert.equal(await respellAsync('a', { other: undefined }), 'a');
+  assert.equal(new Counter({ label: 'up', extra: undefined }).label(), 'up');
 });

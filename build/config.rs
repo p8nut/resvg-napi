@@ -108,6 +108,30 @@ pub const GEN: Config = Config {
     // `fontdb.Query` too, the same shape: `Database.query` takes one, its
     // `families` a list of `fontdb.Family` (`{ type, value }`).
     option_objects: &[],
+    // Every option object refuses a key it does not read (a `TypeError`):
+    // napi would ignore it. These are the keys `usvg.Options` had in 0.15,
+    // before usvg 0.51 moved the resolvers and the font database out of
+    // `Options` into `Resolvers`, the parse's third argument: 0.15 code
+    // passing them would otherwise parse with no fonts and the default
+    // image resolver, without a word.
+    former_keys: &[
+        (
+            "Options",
+            "fontdb",
+            "moved to the 3rd argument, usvg.Resolvers: \
+             `{ font: new usvg.FontdbResolver(db) }`",
+        ),
+        (
+            "Options",
+            "fontResolver",
+            "moved to the 3rd argument, usvg.Resolvers, as `font`",
+        ),
+        (
+            "Options",
+            "imageHrefResolver",
+            "moved to the 3rd argument, usvg.Resolvers, as `imageHref`",
+        ),
+    ],
     // Option fields with no JS form, supplied by a class instance (Q26, Q27).
     // The resolvers take the hand-written `guard` providers (src/guard.rs),
     // or for fonts a `usvg.FontdbResolver`, derived (it implements

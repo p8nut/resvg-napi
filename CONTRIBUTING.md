@@ -70,8 +70,8 @@ for them and fails on a match. Whatever the generator has to know about
 resvg is a `napi_gen::Config` field that `build/config.rs` fills: the crates
 and what each is read for (`crates`, below), how the generated file reaches
 them (`uses`) and the modules written by hand beside it (`hand_written`), the
-option-object hooks (`index_bounded`, `option_objects`, `providers`,
-`converters`, below), the class and function allowlists (`classes`,
+option-object hooks (`index_bounded`, `option_objects`, `former_keys`,
+`providers`, `converters`, below), the class and function allowlists (`classes`,
 `functions`, `views`, below), the types borrowed from an owner
 (`projections`, below), the types seen as what they iterate (`iterated`,
 below), the members given an async twin (`asynchronous`, below), and the
@@ -259,7 +259,14 @@ any other; then `napi_gen::option::option_object` makes each one an input-only
 that is Times New Roman at 96 dpi, and for `usvg.Resolvers` usvg's default
 image resolver and no font resolver at all, so text renders nothing, as in
 Rust (ADR 0002, Q26, Q27). A listed struct without `Default` is reported and left
-out: it is to become a class with a constructor. A field maps by its type
+out: it is to become a class with a constructor. A key the object does not
+read throws a `TypeError` naming the keys it has (ADR 0002, Q42): napi would
+ignore it, and a misspelt or moved key would set nothing without a word. The
+struct gets `impl napi_support::Keys` (its JS name, its keys, and the
+`Config::former_keys` entries for it: a key it used to have, with where that
+went), and an argument takes it as `Option<napi_support::Strict<T>>`, which
+checks the keys before napi converts it. A key whose value is `undefined`
+passes. A field maps by its type
 (numbers, strings, string lists, enums, paths), or through one of three
 hooks:
 
@@ -781,9 +788,10 @@ render-then-encode chain (Q29): two round trips, which the helpers chain.
   other handles on the same value keep reading theirs.
 - **An option object** is taken as any value and read by
   `napi_support::options`: an `AbortSignal` there (the signal passed one
-  place early) throws a `TypeError` (`<fn>: the signal goes last; pass the
-  options object (or undefined) first`) rather than reading as an empty
-  object; the `.d.ts` still says `opt?: ns.Options | undefined | null`. One
+  place early) throws a `TypeError` naming the slot and the signal's place
+  (`<fn>: argument 3, \`resolvers\`, is an AbortSignal; the signal is the
+  last argument, 4: ...`) rather than reading as an empty object, and a key
+  the object does not read throws as it does in the sync call; the `.d.ts` still says `opt?: ns.Options | undefined | null`. One
   borrowing lists JS passes cannot cross (it borrows them on the main
   thread): listing a twin of a member taking one fails the build.
 - **`signal`** is checked before anything is read (`napi_support::Signal`):

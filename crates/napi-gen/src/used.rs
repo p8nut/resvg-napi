@@ -85,6 +85,8 @@ impl Drop for Record {
 /// - `Crate::modules`: the module has files.
 /// - `index_bounded`: an option field has the suffix.
 /// - `non_empty`: an emitted input form has the field.
+/// - `former_keys`: an emitted option object has the type (and not the key:
+///   that panics where it is read).
 /// - `providers`: an option field has the type (a [`Provider::DOC`] entry
 ///   too: it documents that field).
 /// - `converters`: an option field has the type.
@@ -106,7 +108,7 @@ pub fn unused(config: &Config, used: &Used) -> Vec<String> {
         l.iter().map(|(a, b)| format!("{a}{sep}{b}")).collect()
     };
     let names = |l: &[&str]| -> Vec<String> { l.iter().map(|s| s.to_string()).collect() };
-    let lists: [(&'static str, Vec<String>); 13] = [
+    let lists: [(&'static str, Vec<String>); 14] = [
         (
             "Crate::modules",
             config
@@ -124,6 +126,14 @@ pub fn unused(config: &Config, used: &Used) -> Vec<String> {
                 .collect(),
         ),
         ("Config::non_empty", pairs(config.non_empty, ".")),
+        (
+            "Config::former_keys",
+            config
+                .former_keys
+                .iter()
+                .map(|(t, k, _)| format!("{t}.{k}"))
+                .collect(),
+        ),
         (
             "Config::providers",
             config.providers.iter().map(|p| p.ty.to_string()).collect(),

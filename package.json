@@ -54,11 +54,11 @@
   "types": "index.d.ts",
   "devDependencies": {
     "@napi-rs/cli": "^3.12.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "emnapi": "2.0.0-beta.6",
     "esbuild": "^0.28.2",
     "liquidjs": "^10.31.0",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "pngjs": "^7.0.0",
     "qrcode-generator": "^2.0.4",
     "typescript": "^7.0.2"

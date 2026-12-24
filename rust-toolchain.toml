@@ -3,5 +3,5 @@
 # under `-D warnings`, for code none of them touched. Dependabot opens the pull
 # request bumping this line when a newer stable is out (dependabot.yml).
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]
